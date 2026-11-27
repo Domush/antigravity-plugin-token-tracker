@@ -1,0 +1,52 @@
+npm notice
+npm notice package: antigravity-plugin-token-tracker@1.1.0
+npm notice Tarball Contents
+npm notice 3.2kB CHANGELOG.md
+npm notice 1.1kB LICENSE
+npm notice 9.7kB README.md
+npm notice 1.3kB assets/icon.svg
+npm notice 13.1kB bin/cli.js
+npm notice 322B hooks.json
+npm notice 8.5kB hooks/pre-invocation.js
+npm notice 5.6kB hooks/session-start.js
+npm notice 12.8kB injector/install.js
+npm notice 14.9kB injector/status-bar.js
+npm notice 3.6kB injector/uninstall.js
+npm notice 13.9kB lib/active-status.js
+npm notice 15.2kB lib/agent-tree.js
+npm notice 7.2kB lib/cli-cleanup.js
+npm notice 10.0kB lib/compaction.js
+npm notice 17.0kB lib/conversation-tracker.js
+npm notice 7.2kB lib/ls-cascade.js
+npm notice 4.4kB lib/ls-quota-normalize.js
+npm notice 7.2kB lib/ls-rpc.js
+npm notice 11.8kB lib/model-catalog.js
+npm notice 6.6kB lib/model-detector.js
+npm notice 8.5kB lib/models.js
+npm notice 14.6kB lib/quota-service.js
+npm notice 13.9kB lib/subagent-tracker.js
+npm notice 11.8kB lib/telemetry-server.js
+npm notice 114B mcp_config.json
+npm notice 5.5kB mcp/format.js
+npm notice 9.7kB mcp/server.js
+npm notice 8.7kB mcp/status-tool.js
+npm notice 1.3kB package.json
+npm notice 551B plugin.json
+npm notice 8.5kB sidecars/dashboard/app.js
+npm notice 13.4kB sidecars/dashboard/cards.js
+npm notice 2.6kB sidecars/dashboard/index.html
+npm notice 11.1kB sidecars/dashboard/server.mjs
+npm notice 535B sidecars/dashboard/sidecar.json
+npm notice 10.0kB sidecars/dashboard/styles.css
+npm notice 8.2kB sidecars/dashboard/telemetry-payload.mjs
+npm notice Tarball Details
+npm notice name: antigravity-plugin-token-tracker
+npm notice version: 1.1.0
+npm notice filename: antigravity-plugin-token-tracker-1.1.0.tgz
+npm notice package size: 76.1 kB
+npm notice unpacked size: 303.4 kB
+npm notice shasum: b40d0863e7bbbba1b5735a0e62d49295e3ea02dc
+npm notice integrity: sha512-7mfUGHuk+rVCX[...]Dkn80JdtjcVPw==
+npm notice total files: 38
+npm notice
+antigravity-plugin-token-tracker-1.1.0.tgz

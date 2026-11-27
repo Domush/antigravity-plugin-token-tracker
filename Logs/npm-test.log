@@ -1,0 +1,107 @@
+
+> antigravity-plugin-token-tracker@1.1.0 test
+> node tests/run-all.js
+
+(node:20528) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+==================================================
+   ANTIGRAVITY TOKEN TRACKER TEST EXECUTION       
+==================================================
+--- Running test_models.js ---
+  [PASS] models: catalog is immutable and fully typed
+  [PASS] models: exact catalog entries for Google Gemini models
+  [PASS] models: exact catalog entries for Anthropic Claude models
+  [PASS] models: exact catalog entries for OpenAI and DeepSeek models
+  [PASS] models: sanitizeModelKey handles whitespace, uppercase, @tags, slashes, and special chars
+  [PASS] models: fuzzy matches uncatalogued variants by family keyword
+  [PASS] models: safely falls back to default 1M context window for unknown models
+  [PASS] models: normalizeModelName fallback behaviors
+  [PASS] models: detectModelGroup classification rules
+  [PASS] models: Gemini 4 family, display names, short aliases, and 1.5-3.8 catalog
+  [PASS] models: Claude 5.5, 4.8/4.6/4.5/4/3.x, -1m, and @tag variants
+  [PASS] models: OpenAI, DeepSeek, and xAI Grok catalog & vendor/maas stripping
+  [PASS] models: boundary-safe o1/o3/o4 does not misclassify Gemini aliases, flags, or Object.prototype keys
+  [PASS] models: formatTokenCount boundary conditions and input sanitization
+--- Running test_quota_service.js ---
+  [PASS] quota-service: formatCountdown invalid, missing, and non-parseable inputs
+  [PASS] quota-service: formatCountdown past and exact zero boundary conditions
+  [PASS] quota-service: formatCountdown minute thresholds
+  [PASS] quota-service: formatCountdown hour and day durations
+  [PASS] quota-service: normalizeQuotaResponse handles null, empty, and partial payloads
+  [PASS] quota-service: normalizeQuotaResponse handles corrupt groups and bucket fractions
+  [PASS] quota-service: discoverLsConfig constructor override takes precedence
+  [PASS] quota-service: discoverLsConfig resolves environment variable addresses
+  [PASS] quota-service: discoverLsConfig daemon JSON resolution and error recovery
+  [PASS] quota-service: discoverLsConfig falls back to default when logs and files missing
+  [PASS] quota-service: RPC client successfully requests and parses Connect-RPC endpoint
+  [PASS] quota-service: RPC client handles fallback path on 404
+  [PASS] quota-service: RPC client handles server error, malformed JSON, and stale cache fallback
+--- Running test_conversation_tracker.js ---
+  [PASS] conversation-tracker: resolveSessionId extracts session identifier across payload schemas
+  [PASS] conversation-tracker: extractModelIdentifier detects models in strings and binary buffers
+  [PASS] conversation-tracker: extractModelIdentifier handles Gemini 4, Claude 5.5, OpenAI, DeepSeek, Grok, and compiler-flag guards
+  [PASS] conversation-tracker: compactionThresholdBytes and env fail fast on invalid values
+  [PASS] conversation-tracker: resolveConversationDbPath priority, fallbacks, and errors
+  [PASS] conversation-tracker: handles corrupt, empty, and partial-schema SQLite files deterministically
+  [PASS] conversation-tracker: parses populated SQLite database with exact metric values
+  [PASS] conversation-tracker: compaction headroom clamping and proximity thresholds
+  [PASS] conversation-tracker: prompt prefix cache ratio edge cases and zero guards
+--- Running test_telemetry_server.js ---
+[TokenTracker Server] Listening at http://127.0.0.1:59622
+  [PASS] telemetry-server: writes registry file on boot and removes on shutdown
+[TokenTracker Server] Listening at http://127.0.0.1:59623
+  [PASS] telemetry-server: GET /api/health and OPTIONS CORS pre-flight
+[TokenTracker Server] Listening at http://127.0.0.1:59626
+  [PASS] telemetry-server: GET /api/telemetry and GET /api/refresh contracts
+[TokenTracker Server] Listening at http://127.0.0.1:59629
+  [PASS] telemetry-server: POST /api/set-conversation payload validation
+[TokenTracker Server] Listening at http://127.0.0.1:59632
+  [PASS] telemetry-server: returns 404 for unknown routes and unsupported methods
+[TokenTracker Server] Listening at http://127.0.0.1:59635
+  [PASS] telemetry-server: isolates tracker and quota service failures gracefully
+--- Running test_injector_offset.js ---
+  [PASS] injector: ASAR pickle header byte math alignment calculations
+  [PASS] injector: patchAppAsar dryRun calculates modifications without mutating archive
+  [PASS] injector: patchAppAsar creates backup, updates preload, and shifts succeeding offsets cleanly
+  [PASS] injector: error recovery for missing, truncated, or invalid ASAR archives
+  [PASS] injector: computeFileHash and findAntigravityResourcesDir overrides
+--- Running hooks isolation tests ---
+  [PASS] hooks: session-start module exports resolveSessionId and executes resolution contract
+(node:21492) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  [PASS] hooks: pre-invocation module imports safely and executes CLI lifecycle contract
+--- Running test_cli.js ---
+  [PASS] cli: parseCliArgs parses commands, flags, empty argv, and dangling --path
+  [PASS] cli: resolveTargetDir and resolveLegacyTargetDir respect workspace, USERPROFILE, HOME, and os.homedir
+[CLI] Unable to read package.json version: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+  [PASS] cli: getPackageVersion extracts version and falls back to 1.1.0 on missing or malformed package.json
+  [PASS] cli: process invocation for --help, -h, and no-arg prints help and exits 0
+  [PASS] cli: process invocation for --version and -v exits with code 0
+  [PASS] cli: invalid command and unknown flag exit with code 1 and stderr diagnostic
+  [PASS] cli: install/uninstall --workspace and --global lifecycles with strict directory isolation
+  [PASS] cli: install-injector and uninstall-injector --dry-run operate non-destructively in isolated temp dirs
+  [PASS] cli: installPlugin fails fast on invalid source, missing files/dirs, or empty target
+  [PASS] cli: uninstallPlugin returns removed false when directory does not exist
+🧹 Migrated legacy plugin directory (removed F:\_Temp\ag-tt-legacy-VVNVTP\plugins\antigravity-plugin-token-tracker)
+  [PASS] cli: install migrates legacy directory safely without deleting symlink targets, and uninstall removes both
+ℹ Skipping automatic removal of active source directory: F:\_Temp\ag-tt-enclosure-PAsTEa\outer\bundle
+ℹ Skipping automatic removal of active source directory: F:\_Temp\ag-tt-enclosure-PAsTEa\outer
+  [PASS] cli: source-enclosure and self-overwrite guards preserve sourceDir and targetDir
+  [PASS] cli: cleanupLegacyPluginDir handles locked legacy directory non-fatally
+  [PASS] cli: installPlugin replaces active/broken junctions and stale destination symlinks safely
+  [PASS] cli: uninstallPlugin removes active and broken junctions without touching target contents
+
+==================================================
+             TEST EXECUTION SUMMARY               
+==================================================
+  Models Catalog           : 14 passed, 0 failed [PASSED]
+  Quota Service            : 13 passed, 0 failed [PASSED]
+  Conversation Tracker     : 9 passed, 0 failed [PASSED]
+  Telemetry Server         : 6 passed, 0 failed [PASSED]
+  Injector & ASAR          : 5 passed, 0 failed [PASSED]
+  Hooks Isolation          : 2 passed, 0 failed [PASSED]
+  Unified CLI              : 15 passed, 0 failed [PASSED]
+--------------------------------------------------
+  TOTAL: 64 passed, 0 failed.
+==================================================
+
