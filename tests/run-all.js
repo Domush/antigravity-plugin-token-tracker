@@ -10,6 +10,8 @@
  * - unified CLI (test_cli.js)
  * - live hook usage & offline fallback (test_hooks_live_usage.js)
  * - active agent tree ordering & idle grace (test_agent_tree.js)
+ * - dashboard activity stats & sticky prefs (test_dashboard_activity.js)
+ * - dashboard cards DOM contracts (test_dashboard_cards.js)
  */
 
 import assert from "node:assert";
@@ -26,6 +28,8 @@ import { runInjectorOffsetTests } from "./test_injector_offset.js";
 import { runCliTests } from "./test_cli.js";
 import { runHooksLiveUsageTests } from "./test_hooks_live_usage.js";
 import { runAgentTreeTests } from "./test_agent_tree.js";
+import { runDashboardActivityTests } from "./test_dashboard_activity.js";
+import { runDashboardCardsTests } from "./test_dashboard_cards.js";
 
 /**
  * Executes the complete test matrix.
@@ -198,6 +202,30 @@ export async function runAllTests() {
   } catch (err) {
     console.error(`[CRITICAL] Agent Tree suite crashed: ${err.message}`);
     suiteResults.push({ name: "Agent Tree", passed: 0, failed: 1 });
+    totalFailed++;
+  }
+
+  // Suite 10: Dashboard Activity Stats & Sticky Preferences
+  try {
+    const res = await runDashboardActivityTests();
+    suiteResults.push({ name: "Dashboard Activity", ...res });
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error(`[CRITICAL] Dashboard Activity suite crashed: ${err.message}`);
+    suiteResults.push({ name: "Dashboard Activity", passed: 0, failed: 1 });
+    totalFailed++;
+  }
+
+  // Suite 11: Dashboard Cards DOM Contracts
+  try {
+    const res = await runDashboardCardsTests();
+    suiteResults.push({ name: "Dashboard Cards", ...res });
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error(`[CRITICAL] Dashboard Cards suite crashed: ${err.message}`);
+    suiteResults.push({ name: "Dashboard Cards", passed: 0, failed: 1 });
     totalFailed++;
   }
 

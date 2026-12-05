@@ -2,6 +2,20 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.2.0] - 2026-12-05
+
+### Added
+- **Clickable History Timespan Filters**: Added clickable `Active Agents` (2-minute idle window) and clock-icon history timespan filters (`5m`, `10m`, `20m`, `30m`, `1h`) in the Native Aux Pane dashboard so you can seamlessly explore recently completed main and subagent sessions alongside live agents.
+- **Per-Agent Activity Statistics & Active Step Badges**: Always displays core activity stats (turns, tool calls, skills used, and files read, created, and edited) on main agent cards alongside full-width top 3 tool footers, subagent activity stats in Detailed view, deterministic color-coded role, skill, and tool badges for instant visual grouping, and live active step badges in card headers with full step-list tooltips on hover.
+- **Sticky Simple / Detailed View Toggle**: Added a persistent header view toggle (`View: Detailed` / `View: Simple`) that keeps core stats visible on main cards while toggling top-tool footers on main cards and full activity details on subagent cards.
+
+### Improved
+- **Responsive Two-Column Detailed Card Layout**: Automatically arranges detailed main and subagent cards into a clean two-column layout—pairing progress bars alongside activity statistics—when sufficient horizontal space is available, while stacking vertically in narrower panes.
+- **Inline Health Color-Coded Progress Bars**: Added full-width, health color-coded progress bars beneath every Context, Cache, and Compaction metric on both main and subagent cards for fast visual scanning.
+- **Active Card Highlighting**: Highlights the currently active main or subagent card with an accent border and subtle tinted surface so your active conversation stands out at a glance.
+- **Creation-Order Session Stability**: Keeps both main sessions and subagents ordered strictly by original creation time for predictable, stable navigation across active and concurrent sessions.
+- **Full Two-Row Clickable Card Headers**: Makes both top header rows (status, title, role, and model) clickable on main and subagent cards with subtle neutral hover feedback and switch tooltips for effortless one-click conversation navigation.
+
 ## [1.1.3] - 2026-11-27
 
 ### Improved

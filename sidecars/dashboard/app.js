@@ -1,4 +1,4 @@
-const SUBAGENT_MODE_STORAGE_KEY = "tt-subagent-display-mode";
+const DISPLAY_MODE_STORAGE_KEY = "tt-display-mode";
 const POLL_INTERVAL_MS = 3000;
 
 const {
@@ -8,39 +8,66 @@ const {
   buildSubagentCard
 } = window.TokenTrackerCards;
 
-let subagentDisplayMode = readSubagentDisplayMode();
+let displayMode = readDisplayMode();
+let prefRevision = 0;
+let idleWindow = "2m";
+let idleWindowRevision = 0;
 let lastAgentTree = null;
 let latestRequestId = 0;
+let activePollRequestId = 0;
 let isPollInFlight = false;
 let pollTimerId = null;
 
-function readSubagentDisplayMode() {
+function isValidDisplayMode(value) {
+  return value === "simple" || value === "detailed";
+}
+
+function readDisplayMode() {
   try {
-    return window.localStorage.getItem(SUBAGENT_MODE_STORAGE_KEY) === "text" ? "text" : "graphic";
+    return window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY) === "simple" ? "simple" : "detailed";
   } catch {
-    return "graphic";
+    return "detailed";
   }
 }
 
-function writeSubagentDisplayMode(mode) {
+function writeDisplayMode(mode) {
   try {
-    window.localStorage.setItem(SUBAGENT_MODE_STORAGE_KEY, mode);
-  } catch {
-    // Ignore storage restrictions in sandboxed environments
+    window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, mode);
+  } catch (err) {
+    console.debug("Storage restricted for displayMode:", err?.message || String(err));
   }
 }
 
-function syncSubagentModeButton() {
-  const btn = document.getElementById("tt-sub-mode-btn");
+function syncDisplayModeButton() {
+  const btn = document.getElementById("tt-detail-mode-btn");
   if (!btn) return;
-  const isGraphic = subagentDisplayMode === "graphic";
-  btn.textContent = isGraphic ? "Subagents: Rings" : "Subagents: Text";
-  btn.classList.toggle("active", isGraphic);
-  btn.setAttribute("aria-pressed", String(isGraphic));
+  const isDetailed = displayMode === "detailed";
+  btn.textContent = isDetailed ? "View: Detailed" : "View: Simple";
+  btn.classList.toggle("active", isDetailed);
+  btn.setAttribute("aria-pressed", String(isDetailed));
+}
+
+function applyServerDisplayMode(serverMode, reqPrefRevision) {
+  if (reqPrefRevision !== prefRevision) return false;
+  if (!isValidDisplayMode(serverMode) || serverMode === displayMode) return false;
+  displayMode = serverMode;
+  writeDisplayMode(displayMode);
+  syncDisplayModeButton();
+  return true;
+}
+
+function syncIdleWindowButtons() {
+  const buttons = document.querySelectorAll("[data-idle-window]");
+  for (const btn of buttons) {
+    const isSelected = btn.getAttribute("data-idle-window") === idleWindow;
+    btn.classList.toggle("active", isSelected);
+    btn.setAttribute("aria-pressed", String(isSelected));
+  }
 }
 
 function renderAgentTree(agentTree) {
-  syncSubagentModeButton();
+  syncDisplayModeButton();
+  syncIdleWindowButtons();
   const container = document.getElementById("tt-tree-root");
   const countsEl = document.getElementById("tt-agents-counts");
   if (!container || !countsEl) return;
@@ -62,7 +89,9 @@ function renderAgentTree(agentTree) {
   if (roots.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = "No active agents detected.";
+    empty.textContent = idleWindow === "2m"
+      ? "No active agents detected."
+      : `No agents active within the last ${idleWindow}.`;
     container.appendChild(empty);
     return;
   }
@@ -70,7 +99,7 @@ function renderAgentTree(agentTree) {
   for (const root of roots) {
     const group = document.createElement("div");
     group.className = "tree-group";
-    group.appendChild(buildMainCard(root));
+    group.appendChild(buildMainCard(root, displayMode));
 
     const visibleChildren = Array.isArray(root.children)
       ? root.children.filter(Boolean)
@@ -80,7 +109,7 @@ function renderAgentTree(agentTree) {
       const branch = document.createElement("div");
       branch.className = "sub-branch";
       for (const sub of visibleChildren) {
-        branch.appendChild(buildSubagentCard(sub, subagentDisplayMode));
+        branch.appendChild(buildSubagentCard(sub, displayMode));
       }
       group.appendChild(branch);
     }
@@ -154,6 +183,7 @@ function buildFallbackTreeFromTelemetry(data) {
         kbRemaining: data.compaction?.kbRemaining ?? 0,
         percentCompacted: data.compaction?.percentCompacted ?? 0,
         isNearCompaction: Boolean(data.compaction?.isNearCompaction),
+        activityStats: data.activityStats || null,
         children: []
       }
     ],
@@ -173,12 +203,57 @@ function getPinnedConversationId() {
   return trimmedQuery || null;
 }
 
-async function updateDashboard(forceRefresh = false) {
-  if (!forceRefresh && isPollInFlight) {
+async function requestApi(url, options = {}) {
+  const init = { cache: "no-store", ...options };
+  return window.sidecar?.fetch
+    ? window.sidecar.fetch(url, init)
+    : fetch(url, init);
+}
+
+async function persistDisplayModePreference(mode, targetRevision) {
+  try {
+    const res = await requestApi("/api/preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ displayMode: mode })
+    });
+    if (!res?.ok) {
+      console.debug("Failed to persist displayMode preference:", res?.status);
+      return;
+    }
+    const body = await res.json().catch(() => null);
+    if (applyServerDisplayMode(body?.displayMode, targetRevision) && lastAgentTree) {
+      renderAgentTree(lastAgentTree);
+    }
+  } catch (err) {
+    console.debug("Failed to persist displayMode preference:", err?.message || String(err));
+  }
+}
+
+async function hydrateDisplayModePreference() {
+  const reqPrefRevision = prefRevision;
+  try {
+    const res = await requestApi("/api/preferences");
+    if (!res?.ok) return;
+    const body = await res.json().catch(() => null);
+    if (applyServerDisplayMode(body?.displayMode, reqPrefRevision) && lastAgentTree) {
+      renderAgentTree(lastAgentTree);
+    }
+  } catch (err) {
+    console.debug("Unable to hydrate displayMode preference:", err?.message || String(err));
+  }
+}
+
+async function updateDashboard(forceRefresh = false, { bypassInFlight = false } = {}) {
+  if (!forceRefresh && !bypassInFlight && isPollInFlight) {
     return;
   }
   const requestId = ++latestRequestId;
+  const reqPrefRevision = prefRevision;
+  const reqIdleWindow = idleWindow;
+  const reqIdleWindowRevision = idleWindowRevision;
   if (!forceRefresh) {
+    activePollRequestId = requestId;
     isPollInFlight = true;
   }
   const liveDot = document.getElementById("tt-live-dot");
@@ -187,31 +262,31 @@ async function updateDashboard(forceRefresh = false) {
     const pinnedConvId = getPinnedConversationId();
     const params = new URLSearchParams();
     if (pinnedConvId) params.set("conversationId", pinnedConvId);
+    params.set("idleWindow", reqIdleWindow);
     const query = params.toString();
     const url = query ? `${endpoint}?${query}` : endpoint;
 
-    const res = await (window.sidecar?.fetch
-      ? window.sidecar.fetch(url, { cache: "no-store" })
-      : fetch(url, { cache: "no-store" }));
-    if (requestId !== latestRequestId) return;
+    const res = await requestApi(url);
+    if (requestId !== latestRequestId || reqIdleWindowRevision !== idleWindowRevision || reqIdleWindow !== idleWindow) return;
     if (!res.ok) {
       if (liveDot) liveDot.classList.add("offline");
       return;
     }
 
     const data = await res.json();
-    if (requestId !== latestRequestId) return;
+    if (requestId !== latestRequestId || reqIdleWindowRevision !== idleWindowRevision || reqIdleWindow !== idleWindow) return;
     if (liveDot) liveDot.classList.toggle("offline", !data?.ok);
 
+    applyServerDisplayMode(data?.preferences?.displayMode, reqPrefRevision);
     renderQuotas(data?.quota);
     lastAgentTree = data?.agentTree || buildFallbackTreeFromTelemetry(data);
     renderAgentTree(lastAgentTree);
   } catch (err) {
-    if (requestId !== latestRequestId) return;
+    if (requestId !== latestRequestId || reqIdleWindowRevision !== idleWindowRevision || reqIdleWindow !== idleWindow) return;
     if (liveDot) liveDot.classList.add("offline");
     console.error("Dashboard update failed:", err);
   } finally {
-    if (!forceRefresh) {
+    if (!forceRefresh && activePollRequestId === requestId) {
       isPollInFlight = false;
     }
   }
@@ -228,13 +303,16 @@ function scheduleNextPoll() {
   }, POLL_INTERVAL_MS);
 }
 
-document.getElementById("tt-sub-mode-btn")?.addEventListener("click", () => {
-  subagentDisplayMode = subagentDisplayMode === "text" ? "graphic" : "text";
-  writeSubagentDisplayMode(subagentDisplayMode);
-  syncSubagentModeButton();
+document.getElementById("tt-detail-mode-btn")?.addEventListener("click", () => {
+  prefRevision += 1;
+  const targetRevision = prefRevision;
+  displayMode = displayMode === "simple" ? "detailed" : "simple";
+  writeDisplayMode(displayMode);
+  syncDisplayModeButton();
   if (lastAgentTree) {
     renderAgentTree(lastAgentTree);
   }
+  persistDisplayModePreference(displayMode, targetRevision);
 });
 
 document.getElementById("tt-refresh-btn")?.addEventListener("click", () => {
@@ -245,5 +323,24 @@ document.getElementById("tt-refresh-btn")?.addEventListener("click", () => {
   updateDashboard(true).finally(scheduleNextPoll);
 });
 
-syncSubagentModeButton();
+for (const btn of document.querySelectorAll("[data-idle-window]")) {
+  btn.addEventListener("click", () => {
+    const nextWindow = btn.getAttribute("data-idle-window");
+    if (!nextWindow) return;
+    if (nextWindow !== idleWindow) {
+      idleWindow = nextWindow;
+      idleWindowRevision += 1;
+      syncIdleWindowButtons();
+    }
+    if (pollTimerId !== null) {
+      clearTimeout(pollTimerId);
+      pollTimerId = null;
+    }
+    updateDashboard(false, { bypassInFlight: true }).finally(scheduleNextPoll);
+  });
+}
+
+syncDisplayModeButton();
+syncIdleWindowButtons();
+hydrateDisplayModePreference();
 updateDashboard(false).finally(scheduleNextPoll);

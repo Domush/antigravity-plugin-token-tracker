@@ -1,7 +1,5 @@
 (() => {
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const MINI_RING_RADIUS = 16;
-  const MINI_RING_CIRCUMFERENCE = 2 * Math.PI * MINI_RING_RADIUS;
 
   function clampPercent(value) {
     const num = Number(value);
@@ -44,6 +42,13 @@
     return `${diffDay}d`;
   }
 
+  function createEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
   function createSvgEl(tag, attrs = {}) {
     const el = document.createElementNS(SVG_NS, tag);
     for (const [key, value] of Object.entries(attrs)) {
@@ -60,6 +65,7 @@
       wrap.className = "status-ind status-running";
       wrap.title = "Processing";
       const svg = createSvgEl("svg", { viewBox: "0 0 16 16", class: "status-svg status-spin", "aria-hidden": "true" });
+      svg.style.animationDelay = `-${Date.now() % 900}ms`;
       svg.append(
         createSvgEl("circle", { cx: 8, cy: 8, r: 5.5, fill: "none", stroke: "currentColor", "stroke-opacity": "0.24", "stroke-width": 2 }),
         createSvgEl("path", { d: "M 8 2.5 A 5.5 5.5 0 0 1 13.5 8", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" })
@@ -124,96 +130,189 @@
     window.location.href = url.toString();
   }
 
-  const HEALTH_COLOR_VARS = {
-    ok: "--tt-success",
-    warn: "--tt-warning",
-    danger: "--tt-danger"
-  };
+  function makeMetricLine(label, valueText, pctText, healthClass, pct) {
+    const item = createEl("div", "metric-item");
+    const row = createEl("div", "metric-line");
+    row.append(
+      createEl("span", "metric-k", label),
+      createEl("span", "metric-v", valueText),
+      createEl("span", healthClass ? `metric-tag ${healthClass}` : "metric-tag", pctText)
+    );
 
-  function resolveRingColorVar(metricKind, pct) {
-    const healthClass = metricKind === "cache"
-      ? healthClassCache(pct)
-      : healthClassUsage(pct);
-    return HEALTH_COLOR_VARS[healthClass];
+    const clampedPct = clampPercent(pct);
+    const bar = createEl("div", "metric-bar");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-label", label);
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", String(Math.round(clampedPct * 10) / 10));
+
+    const fill = createEl("div", healthClass ? `metric-fill ${healthClass}` : "metric-fill");
+    fill.style.width = `${clampedPct}%`;
+    bar.appendChild(fill);
+
+    item.append(row, bar);
+    return item;
   }
 
-  function makeMiniRing(pct, colorVar, label) {
-    const clamped = clampPercent(pct);
-    const offset = MINI_RING_CIRCUMFERENCE - (clamped / 100) * MINI_RING_CIRCUMFERENCE;
-
-    const wrap = document.createElement("div");
-    wrap.className = "mini-ring-wrap";
-
-    const ringBox = document.createElement("div");
-    ringBox.className = "mini-ring";
-
-    const svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 42 42");
-    svg.setAttribute("aria-hidden", "true");
-
-    const bgCircle = document.createElementNS(SVG_NS, "circle");
-    bgCircle.setAttribute("class", "bg");
-    bgCircle.setAttribute("cx", "21");
-    bgCircle.setAttribute("cy", "21");
-    bgCircle.setAttribute("r", String(MINI_RING_RADIUS));
-
-    const fgCircle = document.createElementNS(SVG_NS, "circle");
-    fgCircle.setAttribute("class", "fg");
-    fgCircle.setAttribute("cx", "21");
-    fgCircle.setAttribute("cy", "21");
-    fgCircle.setAttribute("r", String(MINI_RING_RADIUS));
-    fgCircle.style.stroke = `var(${colorVar})`;
-    fgCircle.style.strokeDasharray = MINI_RING_CIRCUMFERENCE.toFixed(1);
-    fgCircle.style.strokeDashoffset = offset.toFixed(1);
-
-    svg.append(bgCircle, fgCircle);
-
-    const numEl = document.createElement("span");
-    numEl.className = "mini-ring-num";
-    numEl.textContent = `${Math.round(clamped)}%`;
-
-    ringBox.append(svg, numEl);
-
-    const lblEl = document.createElement("span");
-    lblEl.className = "mini-ring-lbl";
-    lblEl.textContent = label;
-
-    wrap.append(ringBox, lblEl);
-    return wrap;
+  function toNonNegativeCount(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num < 0) return 0;
+    return Math.floor(num);
   }
 
-  function makeMetricLine(label, valueText, pctText, healthClass) {
-    const row = document.createElement("div");
-    row.className = "metric-line";
+  function normalizeActivityStats(rawStats) {
+    const stats = rawStats && typeof rawStats === "object" ? rawStats : {};
+    const skillsUsed = Array.isArray(stats.skillsUsed)
+      ? stats.skillsUsed
+          .filter((item) => typeof item === "string" && item.trim().length > 0)
+          .map((item) => item.trim())
+      : [];
+    const topTools = Array.isArray(stats.topTools)
+      ? stats.topTools
+          .filter((item) => item && typeof item.name === "string" && item.name.trim().length > 0)
+          .slice(0, 3)
+          .map((item) => ({
+            name: item.name.trim(),
+            count: toNonNegativeCount(item.count)
+          }))
+      : [];
+    const rawSkillsCount = stats.skillsUsedCount;
+    const skillsUsedCount = rawSkillsCount !== undefined && rawSkillsCount !== null
+      ? toNonNegativeCount(rawSkillsCount)
+      : skillsUsed.length;
 
-    const kEl = document.createElement("span");
-    kEl.className = "metric-k";
-    kEl.textContent = label;
+    return {
+      skillsUsedCount,
+      skillsUsed,
+      toolCallsCount: toNonNegativeCount(stats.toolCallsCount),
+      turnsCount: toNonNegativeCount(stats.turnsCount),
+      topTools,
+      filesReadCount: toNonNegativeCount(stats.filesReadCount),
+      filesCreatedCount: toNonNegativeCount(stats.filesCreatedCount),
+      filesEditedCount: toNonNegativeCount(stats.filesEditedCount)
+    };
+  }
 
-    const vEl = document.createElement("span");
-    vEl.className = "metric-v";
-    vEl.textContent = valueText;
+  function computeBadgeAccentColor(labelKey) {
+    const normalized = typeof labelKey === "string" ? labelKey.trim().toLowerCase() : "";
+    let h = 2166136261;
+    for (let i = 0; i < normalized.length; i += 1) {
+      h ^= normalized.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b);
+    h ^= h >>> 13;
+    const hue = (h >>> 0) % 360;
+    return `hsl(${hue}, 82%, 58%)`;
+  }
 
-    const tEl = document.createElement("span");
-    tEl.className = healthClass ? `metric-tag ${healthClass}` : "metric-tag";
-    tEl.textContent = pctText;
+  function applyBadgeTint(el, labelKey) {
+    const key = typeof labelKey === "string" ? labelKey.trim() : "";
+    if (!el || !key) return;
+    if (el.classList && typeof el.classList.add === "function") {
+      el.classList.add("badge-tinted");
+    } else {
+      el.className = el.className ? `${el.className} badge-tinted` : "badge-tinted";
+    }
+    el.style.setProperty("--badge-accent", computeBadgeAccentColor(key));
+  }
 
-    row.append(kEl, vEl, tEl);
+  function appendMixedParts(parentEl, parts) {
+    if (!parentEl || !Array.isArray(parts)) {
+      throw new TypeError("appendMixedParts requires a target element and a parts array");
+    }
+    let text = "";
+    for (const part of parts) {
+      if (part && typeof part === "object" && "num" in part) {
+        const str = String(part.num);
+        const strong = document.createElement("strong");
+        strong.className = "stat-num";
+        strong.textContent = str;
+        parentEl.appendChild(strong);
+        text += str;
+      } else {
+        const str = String(part ?? "");
+        parentEl.appendChild(document.createTextNode(str));
+        text += str;
+      }
+    }
+    return text;
+  }
+
+  function setMixedContent(el, value) {
+    if (Array.isArray(value)) return appendMixedParts(el, value);
+    const text = String(value ?? "");
+    el.textContent = text;
+    return text;
+  }
+
+  function makeStatsRowShell(label) {
+    const row = createEl("div", "stats-row");
+    const kEl = createEl("span", "stats-k");
+    kEl.title = setMixedContent(kEl, label);
+    row.appendChild(kEl);
     return row;
   }
 
-  function makeRingsTrio(node) {
-    const ctxPct = node.percentUsed ?? 0;
-    const cachePct = node.hitRatioPercent ?? 0;
-    const compPct = node.percentCompacted ?? 0;
+  function makeChipListRow(label, items, emptyText) {
+    const row = makeStatsRowShell(label);
+    const chipsWrap = createEl("div", "stats-chips");
 
-    const trio = document.createElement("div");
-    trio.append(
-      makeMiniRing(ctxPct, resolveRingColorVar("context", ctxPct), "Context"),
-      makeMiniRing(cachePct, resolveRingColorVar("cache", cachePct), "Cache"),
-      makeMiniRing(compPct, resolveRingColorVar("compaction", compPct), "Compaction")
+    if (items.length === 0) {
+      const noneEl = createEl("span", "stat-none");
+      setMixedContent(noneEl, emptyText);
+      chipsWrap.appendChild(noneEl);
+    } else {
+      for (const entry of items) {
+        const isObj = entry && typeof entry === "object";
+        const hasParts = isObj && Array.isArray(entry.parts);
+        const chip = createEl("span", "stat-chip");
+        const rendered = setMixedContent(chip, hasParts ? entry.parts : (isObj ? entry.text : entry));
+        const itemText = isObj && entry.text !== undefined ? String(entry.text) : rendered;
+        chip.title = itemText;
+        applyBadgeTint(chip, isObj ? entry.key : itemText);
+        chipsWrap.appendChild(chip);
+      }
+    }
+
+    row.appendChild(chipsWrap);
+    return row;
+  }
+
+  function makeStatsTextRow(label, valueOrParts) {
+    const row = makeStatsRowShell(label);
+    const vEl = createEl("span", "stats-v");
+    vEl.title = setMixedContent(vEl, valueOrParts);
+    row.appendChild(vEl);
+    return row;
+  }
+
+  function makeTopToolsFooter(node, isSubagent) {
+    const stats = normalizeActivityStats(node?.activityStats);
+    const footer = createEl("div", isSubagent ? "card-footer-tools card-footer-tools-sub" : "card-footer-tools");
+    const toolItems = stats.topTools.map((tool) => ({
+      text: `${tool.name} (${tool.count})`,
+      parts: [`${tool.name} (`, { num: tool.count }, ")"],
+      key: tool.name
+    }));
+    footer.appendChild(makeChipListRow("Top Tools", toolItems, "None"));
+    return footer;
+  }
+
+  function makeStatsSection(node, isSubagent) {
+    const stats = normalizeActivityStats(node?.activityStats);
+    const section = createEl("div", isSubagent ? "agent-stats agent-stats-sub" : "agent-stats");
+    const skillItems = stats.skillsUsed.map((name) => ({ text: name, key: name }));
+    const skillsEmpty = stats.skillsUsedCount > 0 ? [{ num: stats.skillsUsedCount }, " used"] : "None";
+
+    section.append(
+      makeStatsTextRow("Activity", ["Turns: ", { num: stats.turnsCount }, " · Tools: ", { num: stats.toolCallsCount }]),
+      makeStatsTextRow("Files", [{ num: stats.filesReadCount }, " read · ", { num: stats.filesCreatedCount }, " created · ", { num: stats.filesEditedCount }, " edited"]),
+      makeChipListRow(["Skills (", { num: stats.skillsUsedCount }, ")"], skillItems, skillsEmpty)
     );
-    return trio;
+    return section;
   }
 
   function makeMetricsStack(node, className) {
@@ -231,143 +330,149 @@
     const stack = document.createElement("div");
     stack.className = className;
     stack.append(
-      makeMetricLine("Context", ctxText, formatPercent(ctxPct), healthClassUsage(ctxPct)),
-      makeMetricLine("Cache", cacheText, formatPercent(cachePct), healthClassCache(cachePct)),
-      makeMetricLine("Compaction", compText, formatPercent(compPct), healthClassUsage(compPct))
+      makeMetricLine("Context", ctxText, formatPercent(ctxPct), healthClassUsage(ctxPct), ctxPct),
+      makeMetricLine("Cache", cacheText, formatPercent(cachePct), healthClassCache(cachePct), cachePct),
+      makeMetricLine("Compaction", compText, formatPercent(compPct), healthClassUsage(compPct), compPct)
     );
     return stack;
   }
 
-  function buildConversationLinkButton(displayText, className, conversationId) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `conv-link ${className}`;
-    btn.textContent = displayText;
+  const STEP_STATUS_ICONS = { done: "✓", in_progress: "▶", failed: "✕", skipped: "–", pending: "○" };
+
+  function buildStepBadge(activeTask) {
+    const currentTitle = typeof activeTask?.currentTitle === "string" ? activeTask.currentTitle.trim() : "";
+    if (!activeTask || !currentTitle) return null;
+
+    const currentIndex = toNonNegativeCount(activeTask.currentIndex);
+    const totalCount = toNonNegativeCount(activeTask.totalCount);
+    const badgeText = `${currentIndex}/${totalCount}: ${currentTitle}`;
+
+    const badge = document.createElement("span");
+    badge.className = "step-badge";
+    badge.textContent = badgeText;
+
+    const steps = Array.isArray(activeTask.steps) ? activeTask.steps : [];
+    const lines = steps
+      .filter((step) => step && typeof step.title === "string" && step.title.trim().length > 0)
+      .map((step) => {
+        const icon = STEP_STATUS_ICONS[step.status] || STEP_STATUS_ICONS.pending;
+        return `${icon} ${step.title.trim()}`;
+      });
+    badge.title = lines.length > 0 ? lines.join("\n") : badgeText;
+    return badge;
+  }
+
+  function makeCardHeadRow({ rowClass, displayText, titleClass, statusNode, activeTask }) {
+    const headRow = createEl("div", rowClass);
+    headRow.append(statusNode, createEl("span", titleClass, displayText));
+    const stepBadge = buildStepBadge(activeTask);
+    if (stepBadge) headRow.appendChild(stepBadge);
+    return headRow;
+  }
+
+  function buildClickableCardHeader({ headRow, metaRow, displayText, conversationId }) {
+    const headerBtn = document.createElement("button");
+    headerBtn.type = "button";
+    headerBtn.className = "card-header-btn";
+    headerBtn.append(headRow, metaRow);
+
     const rawId = typeof conversationId === "string" ? conversationId.trim() : "";
     if (!rawId || rawId === "--") {
-      btn.disabled = true;
-      btn.title = "No conversation available";
-      btn.setAttribute("aria-label", `${displayText} (no conversation available)`);
-      return btn;
+      headerBtn.disabled = true;
+      headerBtn.title = "No conversation available";
+      headerBtn.setAttribute("aria-label", `${displayText} (no conversation available)`);
+      return headerBtn;
     }
-    const label = displayText !== rawId
-      ? `Open conversation: ${displayText} (${rawId})`
-      : `Open conversation: ${rawId}`;
-    btn.title = label;
-    btn.setAttribute("aria-label", label);
-    btn.addEventListener("click", () => onSelectConversation(rawId));
-    return btn;
+
+    const label = `switch to ${displayText}`;
+    headerBtn.title = label;
+    headerBtn.setAttribute("aria-label", label);
+    headerBtn.addEventListener("click", () => onSelectConversation(rawId));
+    return headerBtn;
   }
 
   function buildMetaRow(node, fallbackRole, rowClass, roleClass, modelClass) {
-    const row = document.createElement("div");
-    row.className = rowClass;
-
-    const roleEl = document.createElement("span");
-    roleEl.className = roleClass;
+    const row = createEl("div", rowClass);
     const roleText = typeof node.subagentType === "string" && node.subagentType.trim()
       ? node.subagentType.trim()
       : fallbackRole;
-    roleEl.textContent = roleText;
+    const roleEl = createEl("span", roleClass, roleText);
     roleEl.title = roleText;
+    applyBadgeTint(roleEl, roleText);
 
-    const modelEl = document.createElement("span");
-    modelEl.className = modelClass;
-    modelEl.textContent = node.modelName || "Unknown";
-    modelEl.title = node.modelName || "Unknown";
+    const modelText = node.modelName || "Unknown";
+    const modelEl = createEl("span", modelClass, modelText);
+    modelEl.title = modelText;
 
     row.append(roleEl, modelEl);
     return row;
   }
 
-  function buildMainCard(root) {
+  function buildMainCard(root, displayMode = "detailed") {
     const card = document.createElement("article");
     card.className = root.isCurrent ? "main-card is-current" : "main-card";
-
-    const head = document.createElement("div");
-    head.className = "card-head";
-
-    const idGroup = document.createElement("div");
-    idGroup.className = "card-id-group";
-
-    idGroup.appendChild(buildStatusIndicator(root));
-
-    if (root.isCurrent) {
-      const curBadge = document.createElement("span");
-      curBadge.className = "badge";
-      curBadge.textContent = "Current";
-      idGroup.appendChild(curBadge);
-    }
 
     const convName = typeof root.conversationName === "string" ? root.conversationName.trim() : "";
     const shortId = typeof root.shortId === "string" && root.shortId.trim() ? root.shortId.trim() : "--";
     const convId = typeof root.conversationId === "string" ? root.conversationId.trim() : "";
+    const displayText = convName || shortId;
 
-    idGroup.appendChild(
-      buildConversationLinkButton(
-        convName || shortId,
-        convName ? "conv-name" : "short-id",
-        convId
-      )
-    );
-
-    head.appendChild(idGroup);
-
+    const headRow = makeCardHeadRow({
+      rowClass: "card-head", displayText, titleClass: convName ? "conv-name" : "short-id",
+      statusNode: buildStatusIndicator(root), activeTask: root?.activityStats?.activeTask || root?.activeTask || null
+    });
     const metaRow = buildMetaRow(root, "main", "main-meta-row", "main-role", "main-model-name");
+    const header = buildClickableCardHeader({ headRow, metaRow, displayText, conversationId: convId });
 
     const body = document.createElement("div");
-    body.className = "main-body";
+    body.className = "main-body has-stats";
+    body.append(
+      makeMetricsStack(root, "metrics-stack"),
+      makeStatsSection(root, false)
+    );
 
-    const trio = makeRingsTrio(root);
-    trio.className = "rings-trio";
-
-    const stack = makeMetricsStack(root, "metrics-stack");
-
-    body.append(trio, stack);
-    card.append(head, metaRow, body);
+    card.append(header, body);
+    if (displayMode !== "simple") {
+      card.appendChild(makeTopToolsFooter(root, false));
+    }
     return card;
   }
 
-  function buildSubagentCard(sub, subagentDisplayMode) {
+  function buildSubagentCard(sub, displayMode = "detailed") {
     const card = document.createElement("article");
-    card.className = "sub-card";
-
-    const head = document.createElement("div");
-    head.className = "sub-head";
+    card.className = sub.isCurrent ? "sub-card is-current" : "sub-card";
 
     const subName = typeof sub.subagentName === "string" ? sub.subagentName.trim() : "";
     const shortId = typeof sub.shortId === "string" && sub.shortId.trim() ? sub.shortId.trim() : "--";
     const convId = typeof sub.conversationId === "string" ? sub.conversationId.trim() : "";
+    const displayText = subName || shortId;
 
-    head.append(
-      buildStatusIndicator(sub),
-      buildConversationLinkButton(
-        subName || shortId,
-        subName ? "sub-name" : "short-id sub-name-fallback",
-        convId
-      )
-    );
-    card.appendChild(head);
-    card.appendChild(buildMetaRow(sub, "subagent", "sub-meta-row", "sub-role", "sub-model-name"));
+    const headRow = makeCardHeadRow({
+      rowClass: "sub-head", displayText, titleClass: subName ? "sub-name" : "short-id sub-name-fallback",
+      statusNode: buildStatusIndicator(sub), activeTask: sub?.activityStats?.activeTask || sub?.activeTask || null
+    });
+    const metaRow = buildMetaRow(sub, "subagent", "sub-meta-row", "sub-role", "sub-model-name");
+    const header = buildClickableCardHeader({ headRow, metaRow, displayText, conversationId: convId });
 
-    if (subagentDisplayMode === "graphic") {
-      const ringsRow = makeRingsTrio(sub);
-      ringsRow.className = "sub-rings-row";
-      card.appendChild(ringsRow);
-    } else {
-      card.appendChild(makeMetricsStack(sub, "sub-stack"));
+    const showDetails = displayMode !== "simple";
+    const body = document.createElement("div");
+    body.className = showDetails ? "sub-body has-stats" : "sub-body";
+    body.appendChild(makeMetricsStack(sub, "sub-stack"));
+
+    if (showDetails) {
+      body.appendChild(makeStatsSection(sub, true));
+    }
+
+    card.append(header, body);
+    if (showDetails) {
+      card.appendChild(makeTopToolsFooter(sub, true));
     }
 
     return card;
   }
 
   window.TokenTrackerCards = {
-    clampPercent,
-    formatPercent,
-    formatIdleElapsed,
-    buildStatusIndicator,
-    onSelectConversation,
-    buildMainCard,
-    buildSubagentCard
+    clampPercent, formatPercent, formatIdleElapsed, buildStatusIndicator,
+    onSelectConversation, normalizeActivityStats, computeBadgeAccentColor, buildMainCard, buildSubagentCard
   };
 })();

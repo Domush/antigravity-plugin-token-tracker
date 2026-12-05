@@ -8,9 +8,15 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { buildCompactionMetrics } from "../../lib/conversation-tracker.js";
-import { applyModelUsageMetrics, applyModelUsageToTreeNode } from "../../lib/compaction.js";
+import {
+  applyModelUsageMetrics,
+  applyModelUsageToTreeNode,
+  applyActivityStatsToTreeNode
+} from "../../lib/compaction.js";
+import { readDashboardPrefs } from "../../lib/dashboard-prefs.js";
 import { DEFAULT_CONTEXT_WINDOW, getModelCompactionThreshold } from "../../lib/models.js";
 import { findActiveAgentTree } from "../../lib/agent-tree.js";
+import { resolveIdleWindowConfig } from "../../lib/agent-history.js";
 import { getCascadeEntry } from "../../lib/active-status.js";
 
 /**
@@ -70,6 +76,17 @@ function findMatchingTreeNode(agentTree, resolvedConvId) {
   return null;
 }
 
+async function fetchCascadeStepTelemetry(quotaService, conversationId, stepCount = null, forceRefresh = false) {
+  if (typeof quotaService?.getCascadeStepTelemetry === "function") {
+    return quotaService.getCascadeStepTelemetry(conversationId, stepCount, forceRefresh);
+  }
+  if (typeof quotaService?.getCascadeUsage === "function") {
+    const usage = await quotaService.getCascadeUsage(conversationId, stepCount, forceRefresh);
+    return usage ? { usage, activityStats: null } : null;
+  }
+  return null;
+}
+
 /**
  * Collects metrics, quotas, cascade states, and optional active agent tree into
  * a normalized dashboard API payload.
@@ -79,6 +96,8 @@ function findMatchingTreeNode(agentTree, resolvedConvId) {
  * @param {string|null} [params.preferredConvId=null]
  * @param {boolean} [params.forceRefresh=false]
  * @param {boolean} [params.includeAgents=true]
+ * @param {string|null} [params.prefsPath=null]
+ * @param {string} [params.idleWindow="2m"]
  * @returns {Promise<Object>}
  */
 export async function buildTelemetryPayload({
@@ -86,15 +105,18 @@ export async function buildTelemetryPayload({
   quotaService,
   preferredConvId = null,
   forceRefresh = false,
-  includeAgents = true
+  includeAgents = true,
+  prefsPath = null,
+  idleWindow = "2m"
 }) {
+  const { key: resolvedIdleWindow, idleGraceMs, includeIdleMain } = resolveIdleWindowConfig(idleWindow);
   const explicitConvId = normalizeConversationId(preferredConvId);
   const convId = explicitConvId || readPersistedActiveConversationId();
 
   let metrics = null;
   let quota = null;
   let cascadeStatuses = null;
-  let mainUsage = null;
+  let mainStepTelemetry = null;
   let trackerError = null;
   let quotaError = null;
 
@@ -111,12 +133,14 @@ export async function buildTelemetryPayload({
   const cascadePromise = includeAgents
     ? quotaService.getCascadeStatuses(forceRefresh).catch(() => null)
     : Promise.resolve(null);
-  const mainUsagePromise = metrics?.conversationId
-    ? quotaService.getCascadeUsage(metrics.conversationId, null, forceRefresh).catch(() => null)
+  const mainStepCount = metrics?.stepCount > 0 ? metrics.stepCount : null;
+  const mainStepPromise = metrics?.conversationId
+    ? fetchCascadeStepTelemetry(quotaService, metrics.conversationId, mainStepCount, forceRefresh).catch(() => null)
     : Promise.resolve(null);
 
-  [quota, cascadeStatuses, mainUsage] = await Promise.all([quotaPromise, cascadePromise, mainUsagePromise]);
+  [quota, cascadeStatuses, mainStepTelemetry] = await Promise.all([quotaPromise, cascadePromise, mainStepPromise]);
 
+  const mainUsage = mainStepTelemetry?.usage ?? null;
   if (metrics && mainUsage) {
     metrics = applyModelUsageMetrics(metrics, mainUsage, tracker.compactionThresholdBytes);
   }
@@ -129,7 +153,9 @@ export async function buildTelemetryPayload({
         conversationsDir: tracker.conversationsDir,
         currentConversationId: currentConvId,
         tracker,
-        cascadeStatuses
+        cascadeStatuses,
+        idleGraceMs,
+        includeIdleMain
       });
 
       if (agentTree?.roots?.length > 0) {
@@ -143,14 +169,25 @@ export async function buildTelemetryPayload({
         await Promise.all(
           treeNodes.map(async (node) => {
             if (!node?.conversationId) return;
-            const usage = node.conversationId === metrics?.conversationId && mainUsage
-              ? mainUsage
-              : await quotaService.getCascadeUsage(node.conversationId, null, forceRefresh).catch(() => null);
+            const nodeStepCount = node.stepCount > 0 ? node.stepCount : null;
+            const stepTelemetry = node.conversationId === metrics?.conversationId
+              ? mainStepTelemetry
+              : await fetchCascadeStepTelemetry(quotaService, node.conversationId, nodeStepCount, forceRefresh).catch(() => null);
+            const usage = stepTelemetry?.usage ?? null;
             if (usage) {
               applyModelUsageToTreeNode(node, usage, tracker.compactionThresholdBytes);
               if (usage.isWaitingForUser && node.runState !== "error") {
                 node.runState = "waiting";
+                if (!node.isActive) {
+                  node.isActive = true;
+                  if (typeof agentTree.totalActiveCount === "number") {
+                    agentTree.totalActiveCount += 1;
+                  }
+                }
               }
+            }
+            if (stepTelemetry?.activityStats) {
+              applyActivityStatsToTreeNode(node, stepTelemetry.activityStats);
             }
           })
         );
@@ -172,7 +209,7 @@ export async function buildTelemetryPayload({
     resolvedRunState = matchingNode.runState;
   } else {
     const isError = cascadeEntry?.latestTerminationReason === "EXECUTOR_TERMINATION_REASON_ERROR";
-    const isWaiting = Boolean(mainUsage?.isWaitingForUser);
+    const isWaiting = Boolean(mainUsage?.isWaitingForUser || cascadeEntry?.isWaiting);
     const isRunning = Boolean(cascadeEntry?.isRunning);
     resolvedRunState = isError ? "error" : isWaiting ? "waiting" : isRunning ? "running" : "idle";
   }
@@ -226,6 +263,9 @@ export async function buildTelemetryPayload({
       tracker: trackerError,
       quota: quotaError
     },
+    activityStats: mainStepTelemetry?.activityStats ?? null,
+    preferences: readDashboardPrefs(prefsPath),
+    idleWindow: resolvedIdleWindow,
     ...(includeAgents ? { agentTree } : {})
   };
 }

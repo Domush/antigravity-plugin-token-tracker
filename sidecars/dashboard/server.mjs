@@ -11,6 +11,8 @@ import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ConversationTracker } from "../../lib/conversation-tracker.js";
 import { QuotaService } from "../../lib/quota-service.js";
+import { readDashboardPrefs, writeDashboardPrefs } from "../../lib/dashboard-prefs.js";
+import { resolveIdleWindowConfig } from "../../lib/agent-history.js";
 import {
   normalizeConversationId,
   parseIncludeAgentsFlag,
@@ -86,7 +88,7 @@ function getPackageVersion() {
   } catch (err) {
     console.debug("[TokenTracker Sidecar] Unable to read package.json version:", err?.message || String(err));
   }
-  return "1.1.2";
+  return "1.2.0";
 }
 
 function getRenderedHtml() {
@@ -99,14 +101,22 @@ const getRenderedCss = () => fs.readFileSync(CSS_FILE, "utf8");
 const getRenderedCardsJs = () => fs.readFileSync(CARDS_JS_FILE, "utf8");
 const getRenderedAppJs = () => fs.readFileSync(APP_JS_FILE, "utf8");
 
-function getTelemetryPayload(preferredConvId = null, forceRefresh = false, { includeAgents = true } = {}) {
+function getTelemetryPayload(preferredConvId = null, forceRefresh = false, { includeAgents = true, idleWindow = "2m" } = {}) {
   return buildTelemetryPayload({
     tracker,
     quotaService,
     preferredConvId,
     forceRefresh,
-    includeAgents
+    includeAgents,
+    idleWindow
   });
+}
+
+function parseTelemetryRequestOptions(data, fallbackConvId = null) {
+  const idleWindow = resolveIdleWindowConfig(data?.idleWindow).key;
+  const explicitConvId = normalizeConversationId(data?.conversationId) || normalizeConversationId(fallbackConvId);
+  const includeAgents = parseIncludeAgentsFlag(data?.includeAgents);
+  return { explicitConvId, includeAgents, idleWindow };
 }
 
 // Sidecar SDK Dynamic Import
@@ -136,9 +146,10 @@ function createStaticPageResponse(body, contentType) {
   return body;
 }
 
-function createJsonApiResponse(payload) {
+function createJsonApiResponse(payload, status = 200) {
   if (SidecarResponse) {
     return new SidecarResponse(JSON.stringify(payload), {
+      status,
       contentType: "application/json; charset=utf-8",
       headers: NO_CACHE_HEADERS
     });
@@ -172,22 +183,38 @@ if (isSidecarEnv) {
     return createStaticPageResponse(getRenderedAppJs(), "application/javascript; charset=utf-8");
   });
 
-  app.api("/api/telemetry", async (data) => {
-    const explicitConvId = normalizeConversationId(data?.conversationId) || normalizeConversationId(app.config?.conversationId);
-    const includeAgents = parseIncludeAgentsFlag(data?.includeAgents);
-    return createJsonApiResponse(await getTelemetryPayload(explicitConvId, false, { includeAgents }));
+  async function handleSidecarTelemetry(data, forceRefresh) {
+    try {
+      const { explicitConvId, includeAgents, idleWindow } = parseTelemetryRequestOptions(data, app.config?.conversationId);
+      return createJsonApiResponse(await getTelemetryPayload(explicitConvId, forceRefresh, { includeAgents, idleWindow }));
+    } catch (err) {
+      if (err instanceof TypeError || err instanceof RangeError) {
+        return createJsonApiResponse({ ok: false, error: err.message }, 400);
+      }
+      throw err;
+    }
+  }
+
+  app.api("/api/telemetry", (data) => handleSidecarTelemetry(data, false), "GET");
+
+  app.api("/api/refresh", (data) => handleSidecarTelemetry(data, true), "GET");
+
+  app.api("/api/refresh", (data) => handleSidecarTelemetry(data, true), "POST");
+
+  app.api("/api/preferences", () => {
+    return createJsonApiResponse({ ok: true, ...readDashboardPrefs() });
   }, "GET");
 
-  app.api("/api/refresh", async (data) => {
-    const explicitConvId = normalizeConversationId(data?.conversationId) || normalizeConversationId(app.config?.conversationId);
-    const includeAgents = parseIncludeAgentsFlag(data?.includeAgents);
-    return createJsonApiResponse(await getTelemetryPayload(explicitConvId, true, { includeAgents }));
-  }, "GET");
-
-  app.api("/api/refresh", async (data) => {
-    const explicitConvId = normalizeConversationId(data?.conversationId) || normalizeConversationId(app.config?.conversationId);
-    const includeAgents = parseIncludeAgentsFlag(data?.includeAgents);
-    return createJsonApiResponse(await getTelemetryPayload(explicitConvId, true, { includeAgents }));
+  app.api("/api/preferences", (data) => {
+    try {
+      const prefs = writeDashboardPrefs({ displayMode: data?.displayMode });
+      return createJsonApiResponse({ ok: true, ...prefs });
+    } catch (err) {
+      if (err instanceof TypeError || err instanceof RangeError || err instanceof SyntaxError) {
+        return createJsonApiResponse({ ok: false, error: err.message }, 400);
+      }
+      throw err;
+    }
   }, "POST");
 
   await app.run();
@@ -261,9 +288,25 @@ if (isSidecarEnv) {
       }
 
       if (req.method === "GET" && url.pathname === "/api/telemetry") {
-        const convId = normalizeConversationId(url.searchParams.get("conversationId"));
-        const includeAgents = parseIncludeAgentsFlag(url.searchParams.get("includeAgents"));
-        const payload = await getTelemetryPayload(convId, false, { includeAgents });
+        let opts;
+        try {
+          opts = parseTelemetryRequestOptions({
+            conversationId: url.searchParams.get("conversationId"),
+            includeAgents: url.searchParams.get("includeAgents"),
+            idleWindow: url.searchParams.get("idleWindow")
+          });
+        } catch (err) {
+          if (err instanceof TypeError || err instanceof RangeError) {
+            res.writeHead(400, { "Content-Type": "application/json", ...NO_CACHE_HEADERS });
+            res.end(JSON.stringify({ ok: false, error: err.message }));
+            return;
+          }
+          throw err;
+        }
+        const payload = await getTelemetryPayload(opts.explicitConvId, false, {
+          includeAgents: opts.includeAgents,
+          idleWindow: opts.idleWindow
+        });
         res.writeHead(200, { "Content-Type": "application/json", ...NO_CACHE_HEADERS });
         res.end(JSON.stringify(payload));
         return;
@@ -272,11 +315,13 @@ if (isSidecarEnv) {
       if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/refresh") {
         let bodyConvId = null;
         let bodyIncludeAgents;
+        let bodyIdleWindow;
         if (req.method === "POST") {
           try {
             const body = await readJsonBody(req);
             bodyConvId = normalizeConversationId(body?.conversationId);
             bodyIncludeAgents = body?.includeAgents;
+            bodyIdleWindow = body?.idleWindow;
           } catch (err) {
             const status = err?.statusCode === 413 ? 413 : 400;
             res.writeHead(status, {
@@ -287,12 +332,55 @@ if (isSidecarEnv) {
             return;
           }
         }
-        const convId = bodyConvId || normalizeConversationId(url.searchParams.get("conversationId"));
-        const rawIncludeAgents = bodyIncludeAgents !== undefined ? bodyIncludeAgents : url.searchParams.get("includeAgents");
-        const includeAgents = parseIncludeAgentsFlag(rawIncludeAgents);
-        const payload = await getTelemetryPayload(convId, true, { includeAgents });
+        let opts;
+        try {
+          opts = parseTelemetryRequestOptions({
+            conversationId: bodyConvId || url.searchParams.get("conversationId"),
+            includeAgents: bodyIncludeAgents !== undefined ? bodyIncludeAgents : url.searchParams.get("includeAgents"),
+            idleWindow: bodyIdleWindow !== undefined ? bodyIdleWindow : url.searchParams.get("idleWindow")
+          });
+        } catch (err) {
+          if (err instanceof TypeError || err instanceof RangeError) {
+            res.writeHead(400, { "Content-Type": "application/json", ...NO_CACHE_HEADERS });
+            res.end(JSON.stringify({ ok: false, error: err.message }));
+            return;
+          }
+          throw err;
+        }
+        const payload = await getTelemetryPayload(opts.explicitConvId, true, {
+          includeAgents: opts.includeAgents,
+          idleWindow: opts.idleWindow
+        });
         res.writeHead(200, { "Content-Type": "application/json", ...NO_CACHE_HEADERS });
         res.end(JSON.stringify(payload));
+        return;
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/preferences") {
+        res.writeHead(200, { "Content-Type": "application/json", ...NO_CACHE_HEADERS });
+        res.end(JSON.stringify({ ok: true, ...readDashboardPrefs() }));
+        return;
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/preferences") {
+        try {
+          const body = await readJsonBody(req);
+          const prefs = writeDashboardPrefs({ displayMode: body?.displayMode });
+          res.writeHead(200, { "Content-Type": "application/json", ...NO_CACHE_HEADERS });
+          res.end(JSON.stringify({ ok: true, ...prefs }));
+        } catch (err) {
+          const isValidationError =
+            err instanceof TypeError ||
+            err instanceof RangeError ||
+            err instanceof SyntaxError;
+          const status = err?.statusCode === 413 ? 413 : isValidationError ? 400 : 500;
+          res.writeHead(status, {
+            "Content-Type": "application/json",
+            ...NO_CACHE_HEADERS,
+            ...(status === 413 ? { Connection: "close" } : {})
+          });
+          res.end(JSON.stringify({ ok: false, error: err?.message || "Internal Server Error" }));
+        }
         return;
       }
 
