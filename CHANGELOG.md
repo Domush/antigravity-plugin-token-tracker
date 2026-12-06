@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.2.2] - 2026-12-05
+
+### Improved
+- **Newest-First Agent & Subagent Ordering**: Orders main session and subagent cards newest-first by creation time so newly launched subagents and sessions appear immediately at the top.
+
 ## [1.2.1] - 2026-12-05
 
 ### Added

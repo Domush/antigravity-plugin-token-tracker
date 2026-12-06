@@ -69,7 +69,7 @@ export async function runAgentTreeTests() {
   const NOW = 1_700_000_000_000;
 
   // 1. Creation-Time Subagent Ordering & Deterministic Tie-Breaking
-  test("agent-tree: sorts root.children by ascending createdAt regardless of name or mtime", () => {
+  test("agent-tree: sorts root.children by descending createdAt regardless of name or mtime", () => {
     const testDir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-tree-order-"));
     try {
       const convDir = path.join(testDir, "conversations");
@@ -92,7 +92,7 @@ export async function runAgentTreeTests() {
       assert.strictEqual(tree.mainCount, 1);
       assert.strictEqual(tree.subagentCount, 3);
       assert.strictEqual(tree.totalActiveCount, 4);
-      assert.deepStrictEqual(tree.roots[0].children.map((c) => c.conversationId), ["sub-z", "sub-b", "sub-a"]);
+      assert.deepStrictEqual(tree.roots[0].children.map((c) => c.conversationId), ["sub-a", "sub-b", "sub-z"]);
 
       // Fallback birthtimeMs/mtimeMs ordering when cascadeStatuses omits createdTime
       createAgentDb(convDir, "sub-fb-z", NOW - 8_000);
@@ -106,7 +106,7 @@ export async function runAgentTreeTests() {
         ]),
         nowMs: NOW
       });
-      assert.deepStrictEqual(fbTree.roots[0].children.map((c) => c.conversationId), ["sub-fb-z", "sub-fb-a"]);
+      assert.deepStrictEqual(fbTree.roots[0].children.map((c) => c.conversationId), ["sub-fb-a", "sub-fb-z"]);
     } finally {
       fs.rmSync(testDir, { recursive: true, force: true });
     }
@@ -136,7 +136,7 @@ export async function runAgentTreeTests() {
       const tree = findActiveAgentTree({ conversationsDir: convDir, cascadeStatuses, nowMs: NOW });
       assert.deepStrictEqual(
         tree.roots[0].children.map((c) => c.conversationId),
-        ["sub-subms-early", "sub-subms-late", "sub-id-a", "sub-id-b"]
+        ["sub-id-a", "sub-id-b", "sub-subms-late", "sub-subms-early"]
       );
     } finally {
       fs.rmSync(testDir, { recursive: true, force: true });
@@ -189,7 +189,7 @@ export async function runAgentTreeTests() {
       assert.strictEqual(tree.roots[0].isActive, false);
       assert.deepStrictEqual(
         tree.roots[0].children.map((c) => c.conversationId),
-        ["sub-exact-boundary", "sub-in-grace", "sub-future-skew"]
+        ["sub-future-skew", "sub-in-grace", "sub-exact-boundary"]
       );
       for (const child of tree.roots[0].children) {
         assert.strictEqual(child.isActive, false);
@@ -245,7 +245,7 @@ export async function runAgentTreeTests() {
       assert.strictEqual(tree.totalActiveCount, 1);
       assert.deepStrictEqual(
         tree.roots[0].children.map((c) => c.conversationId),
-        ["sub-idle-2", "sub-active"]
+        ["sub-active", "sub-idle-2"]
       );
       const activeNode = tree.roots[0].children.find((c) => c.conversationId === "sub-active");
       assert.strictEqual(activeNode.isActive, true);
@@ -308,10 +308,10 @@ export async function runAgentTreeTests() {
     assert.strictEqual(isWithinIdleGrace({ lastActivityAt: new Date(NOW + 5_000).toISOString() }, NOW, 120_000), true);
     assert.strictEqual(isWithinIdleGrace({ lastActivityAt: new Date(NOW + 5_001).toISOString() }, NOW, 120_000), false);
 
-    // compareNodesByCreated: valid ascending, sub-ms ISO tie-break, valid-before-missing, conversationId tie-break, equal=0
-    assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:00:00.000Z" }, { createdAt: "2026-12-05T10:01:00.000Z" }) < 0, true);
-    assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:01:00.000Z" }, { createdAt: "2026-12-05T10:00:00.000Z" }) > 0, true);
-    assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:00:00.100001Z", conversationId: "z" }, { createdAt: "2026-12-05T10:00:00.100999Z", conversationId: "a" }) < 0, true);
+    // compareNodesByCreated: valid descending, sub-ms ISO tie-break, valid-before-missing, conversationId tie-break, equal=0
+    assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:00:00.000Z" }, { createdAt: "2026-12-05T10:01:00.000Z" }) > 0, true);
+    assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:01:00.000Z" }, { createdAt: "2026-12-05T10:00:00.000Z" }) < 0, true);
+    assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:00:00.100001Z", conversationId: "z" }, { createdAt: "2026-12-05T10:00:00.100999Z", conversationId: "a" }) > 0, true);
     assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:00:00.000Z", conversationId: "z" }, { conversationId: "a" }) < 0, true);
     assert.strictEqual(compareNodesByCreated({ createdAt: "bad-ts", conversationId: "a" }, { createdAt: "2026-12-05T10:00:00.000Z", conversationId: "z" }) > 0, true);
     assert.strictEqual(compareNodesByCreated({ createdAt: "2026-12-05T10:00:00.000Z", conversationId: "a" }, { createdAt: "2026-12-05T10:00:00.000Z", conversationId: "b" }) < 0, true);
@@ -320,7 +320,7 @@ export async function runAgentTreeTests() {
   });
 
   // 5. Creation-Time Main Agent Ordering Stability & Tie-Breaking
-  test("agent-tree: keeps main roots in ascending createdAt order across focus, activity, and mtime changes", () => {
+  test("agent-tree: keeps main roots in descending createdAt order across focus, activity, and mtime changes", () => {
     const testDir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-tree-created-order-"));
     try {
       const convDir = path.join(testDir, "conversations");
@@ -348,12 +348,12 @@ export async function runAgentTreeTests() {
         cascadeStatuses,
         nowMs: NOW
       });
-      assert.deepStrictEqual(firstTree.roots.map((r) => r.conversationId), ["main-01-oldest", "main-02-middle", "main-03-newest"]);
-      assert.strictEqual(firstTree.roots[0].createdAt, t1);
+      assert.deepStrictEqual(firstTree.roots.map((r) => r.conversationId), ["main-03-newest", "main-02-middle", "main-01-oldest"]);
+      assert.strictEqual(firstTree.roots[0].createdAt, t3);
       assert.strictEqual(firstTree.roots[1].createdAt, t2);
-      assert.strictEqual(firstTree.roots[2].createdAt, t3);
-      assert.strictEqual(firstTree.roots[0].isCurrent, true);
-      assert.strictEqual(firstTree.roots[2].isCurrent, false);
+      assert.strictEqual(firstTree.roots[2].createdAt, t1);
+      assert.strictEqual(firstTree.roots[0].isCurrent, false);
+      assert.strictEqual(firstTree.roots[2].isCurrent, true);
 
       // Switch currentConversationId to main-03, make main-01 idle (kept via active child), and bump mtime on main-02
       createAgentDb(convDir, "sub-keep-01", NOW - 500);
@@ -368,10 +368,10 @@ export async function runAgentTreeTests() {
         cascadeStatuses,
         nowMs: NOW
       });
-      assert.deepStrictEqual(switchedTree.roots.map((r) => r.conversationId), ["main-01-oldest", "main-02-middle", "main-03-newest"]);
-      assert.strictEqual(switchedTree.roots[0].isActive, false);
-      assert.strictEqual(switchedTree.roots[0].isCurrent, false);
-      assert.strictEqual(switchedTree.roots[2].isCurrent, true);
+      assert.deepStrictEqual(switchedTree.roots.map((r) => r.conversationId), ["main-03-newest", "main-02-middle", "main-01-oldest"]);
+      assert.strictEqual(switchedTree.roots[2].isActive, false);
+      assert.strictEqual(switchedTree.roots[2].isCurrent, false);
+      assert.strictEqual(switchedTree.roots[0].isCurrent, true);
     } finally {
       fs.rmSync(testDir, { recursive: true, force: true });
     }
@@ -406,7 +406,7 @@ export async function runAgentTreeTests() {
       });
       assert.deepStrictEqual(
         tree.roots.map((r) => r.conversationId),
-        ["main-subms-early", "main-subms-late", "main-a", "main-b", "main-invalid-ts"]
+        ["main-a", "main-b", "main-subms-late", "main-subms-early", "main-invalid-ts"]
       );
     } finally {
       fs.rmSync(testDir, { recursive: true, force: true });
@@ -433,12 +433,12 @@ export async function runAgentTreeTests() {
       assert.strictEqual(defaultTree.roots.length, 0);
 
       const historyTree = findActiveAgentTree({ conversationsDir: convDir, cascadeStatuses, idleGraceMs: 600_000, includeIdleMain: true, nowMs: NOW });
-      assert.deepStrictEqual(historyTree.roots.map((r) => r.conversationId), ["main-at-boundary", "main-within-10m"]);
+      assert.deepStrictEqual(historyTree.roots.map((r) => r.conversationId), ["main-within-10m", "main-at-boundary"]);
       assert.strictEqual(historyTree.totalActiveCount, 0);
       assert.strictEqual(historyTree.mainCount, 2);
 
       const offlineTree = findActiveAgentTree({ conversationsDir: convDir, cascadeStatuses: null, idleGraceMs: 600_000, includeIdleMain: true, nowMs: NOW });
-      assert.deepStrictEqual(offlineTree.roots.map((r) => r.conversationId), ["main-at-boundary", "main-within-10m"]);
+      assert.deepStrictEqual(offlineTree.roots.map((r) => r.conversationId), ["main-within-10m", "main-at-boundary"]);
     } finally {
       fs.rmSync(testDir, { recursive: true, force: true });
     }
@@ -468,15 +468,15 @@ export async function runAgentTreeTests() {
 
       const tree = findActiveAgentTree({ conversationsDir: convDir, cascadeStatuses, includeIdleMain: false, nowMs: NOW });
       assert.deepStrictEqual(tree.roots.map((r) => [r.conversationId, r.runState, r.isActive]), [
-        ["main-wait-rpc", "waiting", true],
+        ["main-self-script", "running", true],
         ["main-wait-sqlite", "waiting", true],
-        ["main-self-script", "running", true]
+        ["main-wait-rpc", "waiting", true]
       ]);
       assert.strictEqual(tree.mainCount, 3);
       assert.strictEqual(tree.subagentCount, 0);
       assert.strictEqual(tree.totalActiveCount, 3);
-      assert.strictEqual(tree.roots[2].rootConversationId, null);
-      assert.strictEqual(tree.roots[2].subagentType, "custom-flow");
+      assert.strictEqual(tree.roots[0].rootConversationId, null);
+      assert.strictEqual(tree.roots[0].subagentType, "custom-flow");
     } finally {
       fs.rmSync(testDir, { recursive: true, force: true });
     }

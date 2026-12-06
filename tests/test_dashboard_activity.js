@@ -355,7 +355,7 @@ export async function runDashboardActivityTests() {
 
       const payload10m = await buildTelemetryPayload({ tracker, quotaService: mockQuota, preferredConvId: "main-conv", includeAgents: true, prefsPath, idleWindow: "10m" });
       assert.strictEqual(payload10m.idleWindow, "10m");
-      assert.deepStrictEqual(payload10m.agentTree.roots.map((r) => r.conversationId), ["idle-main-5m", "main-conv"]);
+      assert.deepStrictEqual(payload10m.agentTree.roots.map((r) => r.conversationId), ["main-conv", "idle-main-5m"]);
 
       const sanitized = applyActivityStatsToTreeNode({}, {
         skillsUsed: [" s1 ", "", "s1", 42], toolCallsCount: -5, turnsCount: 3.9,
