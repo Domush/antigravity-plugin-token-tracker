@@ -24,7 +24,7 @@ Production-grade Hybrid Token Tracker plugin for Antigravity providing real-time
    - Live 5-Hour and Weekly limits with human-readable reset countdowns (e.g. `1h 25m`, `5d 14h`) for both Gemini Models and Claude/GPT 3P models.
 5. **Synchronized Dual Interface**:
    - **In-Input-Box Status Pill**: Injected directly into `#antigravity.agentSidePanelInputBox` to the left of the `Turbo ∨` Local Permissions selector. Displays live pill summary with color-coded status dot and interactive hover/click telemetry popover card.
-   - **Native Aux Pane Sidecar Web UI**: Official `SIDECAR_UI_ENTRYPOINT_AUX_PANE` dashboard in `sidecars/dashboard/` displaying a compact 4-across health color-coded quota strip (`Gemini 5-Hour`, `Gemini Weekly`, `Claude/GPT 5-Hour`, `Claude/GPT Weekly`), a live Active Agents tree with clickable `Active Agents` (2-minute idle window) and clock-icon history timespan filters (`5m`, `10m`, `20m`, `30m`, `1h`), newest-first creation-ordered main sessions and subagents for stable navigation, mirrored conversation status icons (processing, waiting for response, error, and idle duration), live active step badges in card headers with full step-list tooltips on hover, highlighted active main and subagent cards, full two-row clickable card headers for instant conversation switching, inline health color-coded progress bars across every Context, Cache, and Compaction metric for both main and subagent cards, always-visible core activity statistics on main agent cards (turns, tool calls, skills used, and files read, created, and edited), dark/light Antigravity theme synchronization, and a sticky `Detailed` / `Simple` header view toggle persisted across sessions controlling top-tool footers on main cards and full activity details on subagent cards.
+   - **Native Aux Pane Sidecar Web UI**: Official `SIDECAR_UI_ENTRYPOINT_AUX_PANE` dashboard in `sidecars/dashboard/` displaying a compact 4-across health color-coded quota strip (`Gemini 5-Hour`, `Gemini Weekly`, `Claude/GPT 5-Hour`, `Claude/GPT Weekly`), a live Active Agents tree with clickable `Active Agents` (2-minute idle window) and clock-icon history timespan filters (`5m`, `10m`, `20m`, `30m`, `1h`), newest-first creation-ordered main sessions and subagents for stable navigation, mirrored conversation status icons (processing, waiting for response, error, and idle duration), live active step badges in card headers with full step-list tooltips on hover, status-colored main and subagent card borders with subtle selected-card highlighting, full two-row clickable card headers for instant conversation switching, inline health color-coded progress bars across every Context, Cache, and Compaction metric for both main and subagent cards, always-visible core activity statistics on main agent cards (turns, tool calls, skills used, and files read, created, and edited), dark/light Antigravity theme synchronization, and a sticky `Detailed` / `Simple` header view toggle persisted across sessions controlling top-tool footers on main cards and full activity details on subagent cards.
 
 ---
 
@@ -56,7 +56,7 @@ npx antigravity-plugin-token-tracker uninstall
 | `npx antigravity-plugin-token-tracker install-injector` | Patches Electron `app.asar` to enable the status-bar pill |
 | `npx antigravity-plugin-token-tracker install-injector --dry-run` | Validates ASAR patching integrity without mutating files |
 | `npx antigravity-plugin-token-tracker uninstall-injector` | Restores pristine `app.asar` from backup and unlinks script |
-| `npx antigravity-plugin-token-tracker --version` | Displays current version (`v1.2.1`) |
+| `npx antigravity-plugin-token-tracker --version` | Displays current version (`v1.3.0`) |
 | `npx antigravity-plugin-token-tracker --help` | Displays CLI usage instructions and options |
 
 ---
@@ -67,7 +67,7 @@ Antigravity Token Tracker includes a built-in status tool (`token_tracker_status
 
 - **Live Context & Cache Snapshot**: Inspect active model capacity, context usage, prompt cache hit efficiency, and compaction headroom on demand.
 - **Subagent Visibility**: Monitor token usage, cache efficiency, and active status across child subagents spawned during a session.
-- **Optional Quota Check**: Retrieve current 5-hour and weekly quota levels alongside conversation telemetry in either concise Markdown or structured JSON.
+- **Automatic Quota Check**: Automatically includes live 5-hour and weekly quota levels alongside conversation telemetry in ultra-brief Markdown by default, with optional JSON output on request.
 - **Adaptive Subagent Quota Guardrails**: Built-in agent guidelines automatically monitor remaining 5-hour quota on an adaptive cadence before launching subagents and request confirmation before starting new work when quota runs critically low.
 
 ---

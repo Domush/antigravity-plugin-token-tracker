@@ -14,7 +14,6 @@ import { ConversationTracker } from "../lib/conversation-tracker.js";
 import { QuotaService } from "../lib/quota-service.js";
 import { formatStatusMarkdown, formatStatusReport } from "./format.js";
 import {
-  VALID_FORMATS,
   TOOL_DEFINITIONS,
   isPlainObject,
   readActiveConversationId,
@@ -26,7 +25,6 @@ import {
 export const PROTOCOL_VERSION = "2024-11-05";
 
 export {
-  VALID_FORMATS,
   TOOL_DEFINITIONS,
   isPlainObject,
   readActiveConversationId,

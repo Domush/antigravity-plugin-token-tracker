@@ -57,8 +57,14 @@
     return el;
   }
 
+  function resolveCardState(node) {
+    const raw = node?.runState || (node?.isActive ? "running" : "idle");
+    if (raw === "running" || raw === "waiting" || raw === "error") return raw;
+    return "idle";
+  }
+
   function buildStatusIndicator(node) {
-    const state = node?.runState || (node?.isActive ? "running" : "idle");
+    const state = resolveCardState(node);
     const wrap = document.createElement("span");
 
     if (state === "running") {
@@ -410,7 +416,8 @@
 
   function buildMainCard(root, displayMode = "detailed") {
     const card = document.createElement("article");
-    card.className = root.isCurrent ? "main-card is-current" : "main-card";
+    const state = resolveCardState(root);
+    card.className = root.isCurrent ? `main-card state-${state} is-current` : `main-card state-${state}`;
 
     const convName = typeof root.conversationName === "string" ? root.conversationName.trim() : "";
     const shortId = typeof root.shortId === "string" && root.shortId.trim() ? root.shortId.trim() : "--";
@@ -440,7 +447,8 @@
 
   function buildSubagentCard(sub, displayMode = "detailed") {
     const card = document.createElement("article");
-    card.className = sub.isCurrent ? "sub-card is-current" : "sub-card";
+    const state = resolveCardState(sub);
+    card.className = sub.isCurrent ? `sub-card state-${state} is-current` : `sub-card state-${state}`;
 
     const subName = typeof sub.subagentName === "string" ? sub.subagentName.trim() : "";
     const shortId = typeof sub.shortId === "string" && sub.shortId.trim() ? sub.shortId.trim() : "--";

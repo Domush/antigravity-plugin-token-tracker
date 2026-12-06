@@ -10,7 +10,6 @@
   --tt-success: #10b981;
   --tt-warning: #f59e0b;
   --tt-danger: var(--error, #ef4444);
-  --tt-gold: #f59e0b;
   --tt-accent-text: color-mix(in srgb, var(--tt-primary) 38%, var(--tt-fg));
   --tt-success-text: color-mix(in srgb, var(--tt-success) 72%, var(--tt-fg));
   --tt-warning-text: color-mix(in srgb, var(--tt-warning) 78%, var(--tt-fg));
@@ -186,10 +185,26 @@ body {
   gap: 7px;
 }
 
-.main-card.is-current {
-  border-color: var(--tt-gold);
-  background: color-mix(in srgb, var(--tt-gold) 9%, var(--tt-card-bg));
-  box-shadow: inset 2.5px 0 0 var(--tt-gold);
+/* Status-colored card borders & subtle selected highlight */
+.main-card, .sub-card { --card-accent: var(--tt-muted); --card-base-bg: var(--tt-card-bg); }
+.sub-card { --card-base-bg: var(--tt-card-sub); }
+.main-card.state-running, .sub-card.state-running { --card-accent: var(--tt-primary); }
+.main-card.state-waiting, .sub-card.state-waiting { --card-accent: var(--tt-warning); }
+.main-card.state-error, .sub-card.state-error { --card-accent: var(--tt-danger); }
+.main-card.state-running, .main-card.state-waiting, .main-card.state-error,
+.sub-card.state-running, .sub-card.state-waiting, .sub-card.state-error {
+  border-color: color-mix(in srgb, var(--card-accent) 52%, var(--tt-border));
+}
+.main-card.is-current, .sub-card.is-current {
+  border-color: color-mix(in srgb, var(--card-accent) 62%, var(--tt-border));
+  background: color-mix(in srgb, var(--card-accent) 5%, var(--card-base-bg));
+  box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--card-accent) 65%, var(--tt-border));
+}
+.main-card.state-running.is-current, .main-card.state-waiting.is-current, .main-card.state-error.is-current,
+.sub-card.state-running.is-current, .sub-card.state-waiting.is-current, .sub-card.state-error.is-current {
+  border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
+  background: color-mix(in srgb, var(--card-accent) 6%, var(--card-base-bg));
+  box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
 }
 .card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 
@@ -335,12 +350,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 5px;
-}
-
-.sub-card.is-current {
-  border-color: var(--tt-gold);
-  background: color-mix(in srgb, var(--tt-gold) 10%, var(--tt-card-sub));
-  box-shadow: inset 2.5px 0 0 var(--tt-gold);
 }
 
 .sub-head { display: flex; align-items: center; gap: 5px; min-width: 0; }

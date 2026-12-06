@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.3.0] - 2026-12-06
+
+### Improved
+- **Ultra-Brief Status Output with Automatic Quota**: Automatically includes live 5-hour and weekly quota details in an ultra-compact Markdown summary by default, keeping prompt overhead minimal while supporting on-demand JSON output and graceful backward-compatible parameter handling.
+- **Status-Colored Card Borders & Subtle Selection Highlight**: Colors each agent card border by its live status (gold when awaiting response, blue when active, red on error, and neutral gray when idle) and gives the selected card a slightly brighter border with a mild background tint.
+
 ## [1.2.2] - 2026-12-05
 
 ### Improved

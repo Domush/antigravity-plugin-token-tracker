@@ -12,6 +12,7 @@
  * - active agent tree ordering & idle grace (test_agent_tree.js)
  * - dashboard activity stats & sticky prefs (test_dashboard_activity.js)
  * - dashboard cards DOM contracts (test_dashboard_cards.js)
+ * - MCP status tool & compact formatting (test_mcp_status_tool.js)
  */
 
 import assert from "node:assert";
@@ -30,6 +31,7 @@ import { runHooksLiveUsageTests } from "./test_hooks_live_usage.js";
 import { runAgentTreeTests } from "./test_agent_tree.js";
 import { runDashboardActivityTests } from "./test_dashboard_activity.js";
 import { runDashboardCardsTests } from "./test_dashboard_cards.js";
+import { runMcpStatusToolTests } from "./test_mcp_status_tool.js";
 
 /**
  * Executes the complete test matrix.
@@ -226,6 +228,18 @@ export async function runAllTests() {
   } catch (err) {
     console.error(`[CRITICAL] Dashboard Cards suite crashed: ${err.message}`);
     suiteResults.push({ name: "Dashboard Cards", passed: 0, failed: 1 });
+    totalFailed++;
+  }
+
+  // Suite 12: MCP Status Tool & Compact Formatting
+  try {
+    const res = await runMcpStatusToolTests();
+    suiteResults.push({ name: "MCP Status Tool", ...res });
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error(`[CRITICAL] MCP Status Tool suite crashed: ${err.message}`);
+    suiteResults.push({ name: "MCP Status Tool", passed: 0, failed: 1 });
     totalFailed++;
   }
 

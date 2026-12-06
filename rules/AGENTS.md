@@ -2,7 +2,7 @@
 
 ## 5-Hour Usage Checks Before Subagent Invocation
 
-Main (primary) agents MUST monitor remaining 5-hour quota via the `token_tracker_status` MCP tool before invoking subagents to ensure sufficient usage remains for the task. Always pass `{"format": "markdown", "includeQuota": true}` to `token_tracker_status`, as by default it only returns agent stats without quota:
+Main (primary) agents MUST monitor remaining 5-hour quota via `token_tracker_status` (called with `{}`) before invoking subagents to ensure sufficient usage remains for the task:
 
 - **Check Cadence (based on last known remaining 5-hour usage):**
   - **Above 70%:** Check every 4th subagent call.

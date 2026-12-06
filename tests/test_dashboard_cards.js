@@ -340,7 +340,10 @@ export async function runDashboardCardsTests() {
     const inactiveMain = cards.buildMainCard({ ...mainNode, isCurrent: false, isActive: false, runState: "idle", lastActivityAt: new Date(Date.now() - 180_000).toISOString() }, "simple");
     const inactiveSub = cards.buildSubagentCard({ ...subNode, isCurrent: false, isActive: false, runState: "waiting" }, "simple");
     assert.strictEqual(hasClass(inactiveMain, "is-current"), false);
+    assert.strictEqual(hasClass(inactiveMain, "state-idle"), true);
     assert.strictEqual(hasClass(inactiveSub, "is-current"), false);
+    assert.strictEqual(hasClass(inactiveSub, "state-waiting"), true);
+    assert.strictEqual(hasClass(cards.buildSubagentCard({ ...subNode, runState: "error" }, "simple"), "state-error"), true);
     assert.strictEqual(findElements(inactiveMain, (n) => hasClass(n, "status-idle")).length, 1);
     assert.strictEqual(findElements(inactiveSub, (n) => hasClass(n, "status-waiting"))[0].title, "Waiting for response");
     assert.strictEqual(cards.buildStatusIndicator({ runState: "error" }).title, "Ended with error");
@@ -406,6 +409,15 @@ export async function runDashboardCardsTests() {
     const coderSkills = findElements(findElements(coder1, (n) => hasClass(n, "agent-stats"))[0], (n) => hasClass(n, "stat-chip"));
     const agentTeamAccentSub = assertTinted(coderSkills.find((c) => c.textContent === "agent-team"), "skill agent-team (sub)");
     assert.strictEqual(agentTeamAccentA, agentTeamAccentSub);
+  });
+
+  test("styles.css: status-colored card borders and subtle selected highlight", () => {
+    const cssPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "sidecars", "dashboard", "styles.css");
+    const css = fs.readFileSync(cssPath, "utf8");
+    assert.strictEqual(/\.main-card\.state-running,\s*\.sub-card\.state-running\s*\{\s*--card-accent:\s*var\(--tt-primary\);/m.test(css), true);
+    assert.strictEqual(/\.main-card\.state-waiting,\s*\.sub-card\.state-waiting\s*\{\s*--card-accent:\s*var\(--tt-warning\);/m.test(css), true);
+    assert.strictEqual(/\.main-card\.state-error,\s*\.sub-card\.state-error\s*\{\s*--card-accent:\s*var\(--tt-danger\);/m.test(css), true);
+    assert.strictEqual(/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*background:\s*color-mix\(/m.test(css), true);
   });
 
   return { passed, failed };

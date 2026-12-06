@@ -15,36 +15,31 @@ import {
 } from "../lib/subagent-tracker.js";
 import { formatStatusReport } from "./format.js";
 
-export const VALID_FORMATS = new Set(["markdown", "json"]);
+export const DEPRECATED_PARAMS_NOTE =
+  'Note: "includeQuota" and "format" are no longer needed; call {} for brief Markdown+quota or {"json":true} for JSON.';
 
 export const TOOL_DEFINITIONS = [
   {
     name: "token_tracker_status",
-    description:
-      "Inspect current conversation token usage, prompt cache hit ratio, model-aware compaction headroom, optional Language Server quota summary, and optional child subagent telemetry.",
+    description: "Brief context, cache, compaction, and quota status (Markdown by default).",
     inputSchema: {
       type: "object",
       properties: {
         conversationId: {
           type: "string",
-          description: "Target conversation ID (defaults to current session)."
+          description: "Target conversation ID (defaults to current)."
         },
         includeSubagents: {
           type: "boolean",
-          description: "Also return telemetry for child subagents of the target conversation (default: false)."
+          description: "Include child subagents (default: false)."
         },
         activeOnly: {
           type: "boolean",
-          description: "When includeSubagents is true, filter to subagents with active .lock files (default: false)."
+          description: "Filter subagents to active locks (default: false)."
         },
-        includeQuota: {
+        json: {
           type: "boolean",
-          description: "Also include Language Server 5-hour & weekly quota summary (default: false)."
-        },
-        format: {
-          type: "string",
-          enum: ["markdown", "json"],
-          description: "Response format (default: markdown)."
+          description: "Return JSON instead of Markdown (default: false)."
         }
       }
     }
@@ -153,7 +148,7 @@ export function resolveTargetConversationId({
 /**
  * Strictly validates and normalizes arguments for `token_tracker_status`.
  * @param {*} rawArgs
- * @returns {{ conversationId: string|undefined, includeSubagents: boolean, activeOnly: boolean, includeQuota: boolean, format: "markdown"|"json" }}
+ * @returns {{ conversationId: string|undefined, includeSubagents: boolean, activeOnly: boolean, json: boolean, deprecatedParams: Array<string> }}
  */
 export function validateStatusArguments(rawArgs = {}) {
   if (!isPlainObject(rawArgs)) {
@@ -166,22 +161,25 @@ export function validateStatusArguments(rawArgs = {}) {
 
   const includeSubagents = readOptionalBoolean(rawArgs, "includeSubagents", false);
   const activeOnly = readOptionalBoolean(rawArgs, "activeOnly", false);
-  const includeQuota = readOptionalBoolean(rawArgs, "includeQuota", false);
 
-  let format = "markdown";
-  if (rawArgs.format !== undefined) {
-    if (typeof rawArgs.format !== "string" || !VALID_FORMATS.has(rawArgs.format)) {
-      throw new RangeError('format must be either "markdown" or "json".');
-    }
-    format = rawArgs.format;
+  const deprecatedParams = [];
+  if (Object.hasOwn(rawArgs, "includeQuota") && rawArgs.includeQuota !== undefined) {
+    deprecatedParams.push("includeQuota");
   }
+  if (Object.hasOwn(rawArgs, "format") && rawArgs.format !== undefined) {
+    deprecatedParams.push("format");
+  }
+
+  const json = rawArgs.json !== undefined
+    ? readOptionalBoolean(rawArgs, "json", false)
+    : typeof rawArgs.format === "string" && rawArgs.format.trim().toLowerCase() === "json";
 
   return {
     conversationId,
     includeSubagents,
     activeOnly,
-    includeQuota,
-    format
+    json,
+    deprecatedParams
   };
 }
 
@@ -228,9 +226,10 @@ export async function executeTokenTrackerStatus(validatedArgs, {
     ? quotaService.getCascadeUsage(metrics.conversationId, metrics.stepCount, false).catch(() => null)
     : Promise.resolve(null);
 
+  const canFetchQuota = typeof quotaService?.getQuotaSummary === "function";
   let quota = null;
   let quotaError = null;
-  const quotaPromise = validatedArgs.includeQuota
+  const quotaPromise = canFetchQuota
     ? quotaService.getQuotaSummary(false).catch((err) => {
         quotaError = err?.message || String(err);
         console.error(`[TokenTracker MCP] Quota retrieval non-fatal error: ${quotaError}`);
@@ -258,18 +257,22 @@ export async function executeTokenTrackerStatus(validatedArgs, {
     );
   }
 
+  const deprecationNote = Array.isArray(validatedArgs.deprecatedParams) && validatedArgs.deprecatedParams.length > 0
+    ? DEPRECATED_PARAMS_NOTE
+    : null;
+
   const report = {
     metrics,
-    includeQuota: validatedArgs.includeQuota,
     quota,
     quotaError,
     includeSubagents: validatedArgs.includeSubagents,
     subagentReport,
-    activeOnly: validatedArgs.activeOnly
+    activeOnly: validatedArgs.activeOnly,
+    deprecationNote
   };
 
   return {
-    text: formatStatusReport(report, validatedArgs.format),
+    text: formatStatusReport(report, validatedArgs.json),
     report
   };
 }
