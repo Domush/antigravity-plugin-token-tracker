@@ -111,23 +111,6 @@ export async function runAllTests() {
   let hookPassed = 0;
   let hookFailed = 0;
   try {
-    const sModule = await import("../hooks/session-start.js");
-    assert.strictEqual(typeof sModule.resolveSessionId, "function");
-    assert.strictEqual(sModule.resolveSessionId({ conversationId: "active-session-123" }), "active-session-123");
-    assert.strictEqual(sModule.resolveSessionId({ root_conversation_id: "root-session-456" }), "root-session-456");
-    const savedConv = process.env.ANTIGRAVITY_CONVERSATION_ID;
-    const savedRoot = process.env.ANTIGRAVITY_ROOT_CONVERSATION_ID;
-    try {
-      delete process.env.ANTIGRAVITY_CONVERSATION_ID;
-      delete process.env.ANTIGRAVITY_ROOT_CONVERSATION_ID;
-      assert.strictEqual(sModule.resolveSessionId({}), null);
-    } finally {
-      if (savedConv !== undefined) process.env.ANTIGRAVITY_CONVERSATION_ID = savedConv;
-      if (savedRoot !== undefined) process.env.ANTIGRAVITY_ROOT_CONVERSATION_ID = savedRoot;
-    }
-    console.log("  [PASS] hooks: session-start module exports resolveSessionId and executes resolution contract");
-    hookPassed++;
-
     const pModule = await import("../hooks/pre-invocation.js");
     assert.strictEqual(pModule[Symbol.toStringTag], "Module");
     assert.strictEqual(Object.isSealed(pModule), true);

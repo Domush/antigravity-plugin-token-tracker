@@ -33,7 +33,6 @@ const REQUIRED_FILES = [
   "lib/quota-service.js",
   "lib/conversation-tracker.js",
   "lib/telemetry-server.js",
-  "hooks/session-start.js",
   "hooks/pre-invocation.js",
   "injector/status-bar.js",
   "injector/install.js",

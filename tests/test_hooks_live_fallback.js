@@ -1,7 +1,7 @@
 /**
  * Antigravity Token Tracker — Live Usage Fallback, Model Enrichment & SQLite Stub Sub-Suite.
- * Companion sub-suite for `test_hooks_live_usage.js` covering SessionStart offline/subagent
- * resilience, `hasCatalogMatch` / `applyModelUsageMetrics`, and >10-stub `gen_metadata` fallback.
+ * Companion sub-suite for `test_hooks_live_usage.js` covering `hasCatalogMatch` /
+ * `applyModelUsageMetrics` enrichment and >10-stub `gen_metadata` fallback.
  */
 
 import assert from "node:assert";
@@ -12,7 +12,6 @@ import { DatabaseSync } from "node:sqlite";
 import { ConversationTracker } from "../lib/conversation-tracker.js";
 import { hasCatalogMatch } from "../lib/models.js";
 import { applyModelUsageMetrics } from "../lib/compaction.js";
-import { runSessionStart } from "../hooks/session-start.js";
 
 /**
  * Creates a temporary SQLite conversation database with deterministic rows.
@@ -48,113 +47,12 @@ export function createConvDb(convDir, convId, { genRows = [], trajText = null, s
 }
 
 /**
- * Registers SessionStart fallback/isolation, model-enrichment, and SQLite >10-stub fallback tests.
+ * Registers model-enrichment and SQLite >10-stub fallback tests.
  * @param {(name: string, fn: () => void) => void} test
  * @param {(name: string, fn: () => Promise<void>) => Promise<void>} testAsync
  */
 export async function registerHooksLiveFallbackTests(test, testAsync) {
-  // 8. SessionStart: Offline resilience, missing DB, & subagent isolation
-  await testAsync("session-start: offline RPC fallback, missing DB, and subagent isolation", async () => {
-    const testDir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-sess-off-"));
-    try {
-      const convDir = path.join(testDir, "conversations");
-      const dataDir = path.join(testDir, "data");
-      fs.mkdirSync(convDir, { recursive: true });
-      fs.mkdirSync(dataDir, { recursive: true });
-
-      const activeFile = path.join(dataDir, "active_conversation.json");
-      const rootSnapshot = JSON.stringify({ conversationId: "root-sess", updatedAt: "2026-01-01T00:00:00.000Z" }, null, 2);
-      fs.writeFileSync(activeFile, rootSnapshot, "utf8");
-
-      createConvDb(convDir, "sub-sess", {
-        trajText: "model gemini-4-hydrogen-high",
-        genRows: [{ idx: 1, data: Buffer.alloc(400000, 0x61) }],
-        stepCount: 1
-      });
-
-      const tracker = new ConversationTracker({ conversationsDir: convDir });
-      const res = await runSessionStart({
-        payload: { conversationId: "sub-sess", parentConversationId: "root-sess" },
-        tracker,
-        quotaService: {
-          async getQuotaSummary() { throw new Error("offline"); },
-          async getCascadeUsage() { throw new Error("offline"); }
-        },
-        dataDir
-      });
-
-      assert.strictEqual(fs.readFileSync(activeFile, "utf8"), rootSnapshot);
-      const msg = res?.injectSteps?.[0]?.systemMessage?.systemMessage;
-      assert.strictEqual(
-        msg,
-        [
-          "[token-tracker active]",
-          "• Model: Gemini 4 Hydrogen (High) (1.05M max context)",
-          "• Context Usage: 100k tokens (9.5%)",
-          "• Cache Efficiency: 0% hit ratio (0 cached / 100k uncached)",
-          "• Compaction Headroom: 412k tokens (~1609 KB) remaining before automatic compaction (Trigger: 512k)"
-        ].join("\n")
-      );
-
-      // Missing DB with healthy quota still emits baseline active message + quota line
-      const healthyQuota = {
-        gemini: {
-          fiveHour: { remainingPercent: 88, countdown: "3h 10m" },
-          weekly: { remainingPercent: 92, countdown: "5d 4h" }
-        }
-      };
-      const emptyRes = await runSessionStart({
-        payload: { conversationId: "unknown-db" },
-        tracker,
-        quotaService: {
-          async getQuotaSummary() { return healthyQuota; },
-          async getCascadeUsage() { throw new Error("should not run"); }
-        },
-        dataDir: null
-      });
-      assert.strictEqual(
-        emptyRes?.injectSteps?.[0]?.systemMessage?.systemMessage,
-        [
-          "[token-tracker active]",
-          "• Gemini Quotas: 5h limit 88% (resets 3h 10m), Weekly 92% (resets 5d 4h)"
-        ].join("\n")
-      );
-
-      // Corrupt DB emits baseline fallback metrics (0 tokens) + quota without throwing
-      const corruptBytes = "GARBAGE NOT SQLITE DATA 12345";
-      fs.writeFileSync(path.join(convDir, "corrupt-sess.db"), corruptBytes, "utf8");
-      const corruptMetrics = tracker.getConversationMetrics("corrupt-sess", { strict: true });
-      assert.strictEqual(corruptMetrics.contextWindow.currentTokens, 0);
-      assert.strictEqual(corruptMetrics.stepCount, 0);
-      assert.strictEqual(corruptMetrics.model.isFallback, true);
-      assert.strictEqual(corruptMetrics.compaction.cumulativeHistoryBytes, Buffer.byteLength(corruptBytes));
-
-      const corruptRes = await runSessionStart({
-        payload: { conversationId: "corrupt-sess" },
-        tracker,
-        quotaService: {
-          async getQuotaSummary() { return healthyQuota; },
-          async getCascadeUsage() { return null; }
-        },
-        dataDir: null
-      });
-      assert.strictEqual(
-        corruptRes?.injectSteps?.[0]?.systemMessage?.systemMessage,
-        [
-          "[token-tracker active]",
-          "• Model: Gemini 3.8 Flash (High) (1.05M max context)",
-          "• Context Usage: 0 tokens (0%)",
-          "• Cache Efficiency: 0% hit ratio (0 cached / 0 uncached)",
-          "• Compaction Headroom: 256k tokens (~1000 KB) remaining before automatic compaction (Trigger: 256k)",
-          "• Gemini Quotas: 5h limit 88% (resets 3h 10m), Weekly 92% (resets 5d 4h)"
-        ].join("\n")
-      );
-    } finally {
-      fs.rmSync(testDir, { recursive: true, force: true });
-    }
-  });
-
-  // 9. lib/compaction.js & lib/models.js: hasCatalogMatch & applyModelUsageMetrics
+  // 7. lib/compaction.js & lib/models.js: hasCatalogMatch & applyModelUsageMetrics
   test("compaction & models: hasCatalogMatch and applyModelUsageMetrics enrichment vs non-clobber", () => {
     assert.strictEqual(hasCatalogMatch("gemini-4-hydrogen-high"), true);
     assert.strictEqual(hasCatalogMatch("claude-opus-5-5-1m"), true);
@@ -229,7 +127,7 @@ export async function registerHooksLiveFallbackTests(test, testAsync) {
     assert.strictEqual(applyModelUsageMetrics(matchedMetrics, { totalPromptTokens: 100, cacheReadTokens: 0, inputTokens: 0, cacheCreationTokens: 0 }), matchedMetrics);
   });
 
-  // 10. lib/conversation-tracker.js: Offline gen_metadata >10-stub fallback
+  // 8. lib/conversation-tracker.js: Offline gen_metadata >10-stub fallback
   test("conversation-tracker: offline gen_metadata >10-stub fallback preserves prior substantial cache ratio", () => {
     const testDir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-gen-stubs-"));
     try {

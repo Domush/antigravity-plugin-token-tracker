@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.3.1] - 2026-12-06
+
+### Improved
+- **Streamlined Lifecycle Hooks**: Focuses lifecycle hooks on proactive turn-time compaction advisories for cleaner session startup.
+
 ## [1.3.0] - 2026-12-06
 
 ### Improved

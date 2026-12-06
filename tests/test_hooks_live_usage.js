@@ -1,6 +1,6 @@
 /**
  * Antigravity Token Tracker — Live Model Usage Hook & Fallback Test Suite.
- * Validates PreInvocation & SessionStart live Language Server `modelUsage` enrichment,
+ * Validates PreInvocation live Language Server `modelUsage` enrichment,
  * offline/error resilience, subagent isolation, cooldown/delta suppression,
  * `applyModelUsageMetrics` / `hasCatalogMatch` contracts, and >10-stub SQLite fallback.
  */
@@ -12,7 +12,6 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { ConversationTracker } from "../lib/conversation-tracker.js";
 import { runPreInvocation, shouldEmitCompactionAdvisory } from "../hooks/pre-invocation.js";
-import { runSessionStart } from "../hooks/session-start.js";
 import { createConvDb, registerHooksLiveFallbackTests } from "./test_hooks_live_fallback.js";
 
 /**
@@ -390,80 +389,7 @@ export async function runHooksLiveUsageTests() {
     }
   });
 
-  // 7. SessionStart: Parallel getQuotaSummary + getCascadeUsage enrichment
-  await testAsync("session-start: runs quota and cascade usage in parallel and enriches fallback model", async () => {
-    const testDir = fs.mkdtempSync(path.join(os.tmpdir(), "tt-sess-live-"));
-    try {
-      const convDir = path.join(testDir, "conversations");
-      const dataDir = path.join(testDir, "data");
-      fs.mkdirSync(convDir, { recursive: true });
-      createConvDb(convDir, "conv-sess", {
-        genRows: [{ idx: 1, data: Buffer.alloc(2000000, 0x61) }],
-        stepCount: 2
-      });
-
-      let resolveQuota;
-      let resolveUsage;
-      const callEvents = [];
-      const quotaService = {
-        getQuotaSummary(forceRefresh) {
-          callEvents.push(`quota:${forceRefresh}`);
-          return new Promise((resolve) => { resolveQuota = resolve; });
-        },
-        getCascadeUsage(convId, stepCount, forceRefresh) {
-          callEvents.push(`usage:${convId}:${stepCount}:${forceRefresh}`);
-          return new Promise((resolve) => { resolveUsage = resolve; });
-        }
-      };
-
-      const tracker = new ConversationTracker({ conversationsDir: convDir });
-      const pending = runSessionStart({
-        payload: { conversationId: "conv-sess" },
-        tracker,
-        quotaService,
-        dataDir
-      });
-
-      // Both RPC calls must be initiated synchronously before either resolves
-      assert.deepStrictEqual(callEvents, ["quota:false", "usage:conv-sess:2:false"]);
-
-      resolveQuota({
-        gemini: {
-          fiveHour: { remainingPercent: 79, countdown: "4h 5m" },
-          weekly: { remainingPercent: 71.5, countdown: "6d 13h" }
-        }
-      });
-      resolveUsage({
-        cacheReadTokens: 410435,
-        inputTokens: 4565,
-        cacheCreationTokens: 0,
-        outputTokens: 200,
-        totalPromptTokens: 415000,
-        model: "gemini-4-hydrogen-high"
-      });
-
-      const res = await pending;
-      const msg = res?.injectSteps?.[0]?.systemMessage?.systemMessage;
-      assert.strictEqual(
-        msg,
-        [
-          "[token-tracker active]",
-          "• Model: Gemini 4 Hydrogen (High) (1.05M max context)",
-          "• Context Usage: 415k tokens (39.6%)",
-          "• Cache Efficiency: 98.9% hit ratio (410k cached / 4.6k uncached)",
-          "• ⚠️ Compaction Alert: Active Context 415k / Trigger 512k (81%, 97k tokens / ~379 KB remaining)",
-          "• Gemini Quotas: 5h limit 79% (resets 4h 5m), Weekly 71.5% (resets 6d 13h)"
-        ].join("\n")
-      );
-
-      const active = JSON.parse(fs.readFileSync(path.join(dataDir, "active_conversation.json"), "utf8"));
-      assert.strictEqual(active.conversationId, "conv-sess");
-    } finally {
-      fs.rmSync(testDir, { recursive: true, force: true });
-    }
-  });
-
-  // 8-10. SessionStart offline/subagent, compaction/models, and >10-stub SQLite fallback
+  // 7-8. Compaction/models enrichment and >10-stub SQLite fallback
   await registerHooksLiveFallbackTests(test, testAsync);
 
   return { passed, failed };

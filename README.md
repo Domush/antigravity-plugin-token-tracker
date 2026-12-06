@@ -56,7 +56,7 @@ npx antigravity-plugin-token-tracker uninstall
 | `npx antigravity-plugin-token-tracker install-injector` | Patches Electron `app.asar` to enable the status-bar pill |
 | `npx antigravity-plugin-token-tracker install-injector --dry-run` | Validates ASAR patching integrity without mutating files |
 | `npx antigravity-plugin-token-tracker uninstall-injector` | Restores pristine `app.asar` from backup and unlinks script |
-| `npx antigravity-plugin-token-tracker --version` | Displays current version (`v1.3.0`) |
+| `npx antigravity-plugin-token-tracker --version` | Displays current version (`v1.3.1`) |
 | `npx antigravity-plugin-token-tracker --help` | Displays CLI usage instructions and options |
 
 ---
@@ -83,10 +83,9 @@ antigravity-plugin-token-tracker/
 ├── package.json                   # Manifest & npm lifecycle scripts
 ├── plugin.json                    # Antigravity plugin descriptor
 ├── CHANGELOG.md                   # Release history and version notes
-├── hooks.json                     # SessionStart & PreInvocation hook declarations
+├── hooks.json                     # PreInvocation hook declaration
 ├── mcp_config.json                # On-demand Token Tracker status tool registration
 ├── hooks/
-│   ├── session-start.js           # SessionStart hook reporting live context, cache & quota status
 │   └── pre-invocation.js          # PreInvocation hook injecting live context & compaction advisories
 ├── lib/
 │   ├── model-catalog.js           # Immutable model context window catalog
