@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.2.1] - 2026-12-05
+
+### Added
+- **Built-In Subagent Quota Awareness**: Added plugin-level agent guidelines so primary agents automatically check remaining 5-hour quota on an adaptive schedule before launching subagents and prompt for confirmation when quota is critically low.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

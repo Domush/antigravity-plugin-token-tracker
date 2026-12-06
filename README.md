@@ -56,7 +56,7 @@ npx antigravity-plugin-token-tracker uninstall
 | `npx antigravity-plugin-token-tracker install-injector` | Patches Electron `app.asar` to enable the status-bar pill |
 | `npx antigravity-plugin-token-tracker install-injector --dry-run` | Validates ASAR patching integrity without mutating files |
 | `npx antigravity-plugin-token-tracker uninstall-injector` | Restores pristine `app.asar` from backup and unlinks script |
-| `npx antigravity-plugin-token-tracker --version` | Displays current version (`v1.2.0`) |
+| `npx antigravity-plugin-token-tracker --version` | Displays current version (`v1.2.1`) |
 | `npx antigravity-plugin-token-tracker --help` | Displays CLI usage instructions and options |
 
 ---
@@ -68,6 +68,7 @@ Antigravity Token Tracker includes a built-in status tool (`token_tracker_status
 - **Live Context & Cache Snapshot**: Inspect active model capacity, context usage, prompt cache hit efficiency, and compaction headroom on demand.
 - **Subagent Visibility**: Monitor token usage, cache efficiency, and active status across child subagents spawned during a session.
 - **Optional Quota Check**: Retrieve current 5-hour and weekly quota levels alongside conversation telemetry in either concise Markdown or structured JSON.
+- **Adaptive Subagent Quota Guardrails**: Built-in agent guidelines automatically monitor remaining 5-hour quota on an adaptive cadence before launching subagents and request confirmation before starting new work when quota runs critically low.
 
 ---
 

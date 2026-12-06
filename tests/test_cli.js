@@ -156,7 +156,7 @@ export async function runCliTests() {
   });
 
   // 3. Package Version Extraction & Malformed Fallback
-  test("cli: getPackageVersion extracts version and falls back to 1.2.0 on missing or malformed package.json", () => {
+  test("cli: getPackageVersion extracts version and falls back to 1.2.1 on missing or malformed package.json", () => {
     const pkgVersion = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8")).version;
     assert.strictEqual(getPackageVersion(rootDir), pkgVersion);
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "ag-tt-pkg-"));
@@ -170,9 +170,9 @@ export async function runCliTests() {
       fs.writeFileSync(path.join(malformedDir, "package.json"), "{invalid-json", "utf8");
       fs.writeFileSync(path.join(noVersionDir, "package.json"), "{}", "utf8");
 
-      assert.strictEqual(getPackageVersion(emptyDir), "1.2.0");
-      assert.strictEqual(getPackageVersion(malformedDir), "1.2.0");
-      assert.strictEqual(getPackageVersion(noVersionDir), "1.2.0");
+      assert.strictEqual(getPackageVersion(emptyDir), "1.2.1");
+      assert.strictEqual(getPackageVersion(malformedDir), "1.2.1");
+      assert.strictEqual(getPackageVersion(noVersionDir), "1.2.1");
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }

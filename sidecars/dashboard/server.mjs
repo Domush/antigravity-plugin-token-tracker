@@ -88,7 +88,7 @@ function getPackageVersion() {
   } catch (err) {
     console.debug("[TokenTracker Sidecar] Unable to read package.json version:", err?.message || String(err));
   }
-  return "1.2.0";
+  return "1.2.1";
 }
 
 function getRenderedHtml() {
