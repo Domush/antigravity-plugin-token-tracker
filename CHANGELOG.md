@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.4.0] - 2026-12-09
+
+### Improved
+- **Compact 4-Column Main & Side-by-Side Subagent Cards**: Streamlines main session cards into a crisp 4-column layout pairing Context, Cache, and Compact progress bars with turns, tool calls, vertically stacked Read/Created/Edited file counts, Skills, and Tools, while arranging subagent cards in a responsive 2-column side-by-side grid with compact Skills and Tools footer strips.
+- **Uniform Card Typography & Crisp Progress Bars**: Aligns all metric labels and numeric values across main and subagent cards for faster scanning, places model names directly beside agent role pills in clickable card headers, and pairs square health-colored progress bars with a unified `View: Detailed` / `View: Simple` toggle for skills and top tools.
+
 ## [1.3.1] - 2026-12-06
 
 ### Improved

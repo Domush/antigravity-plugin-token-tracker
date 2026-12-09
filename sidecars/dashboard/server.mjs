@@ -26,6 +26,7 @@ const NO_CACHE_HEADERS = {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const HTML_FILE = path.join(__dirname, "index.html");
+const BASE_CSS_FILE = path.join(__dirname, "base.css");
 const CSS_FILE = path.join(__dirname, "styles.css");
 const CARDS_JS_FILE = path.join(__dirname, "cards.js");
 const APP_JS_FILE = path.join(__dirname, "app.js");
@@ -97,6 +98,7 @@ function getRenderedHtml() {
   return raw.replace(/id="tt-dash-version">--<\/span>/g, `id="tt-dash-version">v${version}</span>`);
 }
 
+const getRenderedBaseCss = () => fs.readFileSync(BASE_CSS_FILE, "utf8");
 const getRenderedCss = () => fs.readFileSync(CSS_FILE, "utf8");
 const getRenderedCardsJs = () => fs.readFileSync(CARDS_JS_FILE, "utf8");
 const getRenderedAppJs = () => fs.readFileSync(APP_JS_FILE, "utf8");
@@ -169,6 +171,10 @@ if (isSidecarEnv) {
 
   app.page("/", () => {
     return getRenderedHtml();
+  });
+
+  app.page("/base.css", () => {
+    return createStaticPageResponse(getRenderedBaseCss(), "text/css; charset=utf-8");
   });
 
   app.page("/styles.css", () => {
@@ -254,6 +260,12 @@ if (isSidecarEnv) {
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         res.end(getRenderedHtml());
+        return;
+      }
+
+      if (req.method === "GET" && url.pathname === "/base.css") {
+        res.writeHead(200, { "Content-Type": "text/css; charset=utf-8" });
+        res.end(getRenderedBaseCss());
         return;
       }
 

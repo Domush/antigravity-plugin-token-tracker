@@ -116,10 +116,7 @@
     );
     wrap.appendChild(svg);
     if (elapsed) {
-      const timeEl = document.createElement("span");
-      timeEl.className = "status-idle-time";
-      timeEl.textContent = elapsed;
-      wrap.appendChild(timeEl);
+      wrap.appendChild(createEl("span", "status-idle-time", elapsed));
     }
     return wrap;
   }
@@ -134,31 +131,6 @@
     const url = new URL(window.location.href);
     url.searchParams.set("conversationId", id);
     window.location.href = url.toString();
-  }
-
-  function makeMetricLine(label, valueText, pctText, healthClass, pct) {
-    const item = createEl("div", "metric-item");
-    const row = createEl("div", "metric-line");
-    row.append(
-      createEl("span", "metric-k", label),
-      createEl("span", "metric-v", valueText),
-      createEl("span", healthClass ? `metric-tag ${healthClass}` : "metric-tag", pctText)
-    );
-
-    const clampedPct = clampPercent(pct);
-    const bar = createEl("div", "metric-bar");
-    bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-label", label);
-    bar.setAttribute("aria-valuemin", "0");
-    bar.setAttribute("aria-valuemax", "100");
-    bar.setAttribute("aria-valuenow", String(Math.round(clampedPct * 10) / 10));
-
-    const fill = createEl("div", healthClass ? `metric-fill ${healthClass}` : "metric-fill");
-    fill.style.width = `${clampedPct}%`;
-    bar.appendChild(fill);
-
-    item.append(row, bar);
-    return item;
   }
 
   function toNonNegativeCount(value) {
@@ -225,103 +197,41 @@
     el.style.setProperty("--badge-accent", computeBadgeAccentColor(key));
   }
 
-  function appendMixedParts(parentEl, parts) {
-    if (!parentEl || !Array.isArray(parts)) {
-      throw new TypeError("appendMixedParts requires a target element and a parts array");
-    }
-    let text = "";
-    for (const part of parts) {
-      if (part && typeof part === "object" && "num" in part) {
-        const str = String(part.num);
-        const strong = document.createElement("strong");
-        strong.className = "stat-num";
-        strong.textContent = str;
-        parentEl.appendChild(strong);
-        text += str;
-      } else {
-        const str = String(part ?? "");
-        parentEl.appendChild(document.createTextNode(str));
-        text += str;
-      }
-    }
-    return text;
-  }
-
-  function setMixedContent(el, value) {
-    if (Array.isArray(value)) return appendMixedParts(el, value);
-    const text = String(value ?? "");
-    el.textContent = text;
-    return text;
-  }
-
-  function makeStatsRowShell(label) {
-    const row = createEl("div", "stats-row");
-    const kEl = createEl("span", "stats-k");
-    kEl.title = setMixedContent(kEl, label);
-    row.appendChild(kEl);
-    return row;
-  }
-
-  function makeChipListRow(label, items, emptyText) {
-    const row = makeStatsRowShell(label);
-    const chipsWrap = createEl("div", "stats-chips");
-
-    if (items.length === 0) {
-      const noneEl = createEl("span", "stat-none");
-      setMixedContent(noneEl, emptyText);
-      chipsWrap.appendChild(noneEl);
-    } else {
-      for (const entry of items) {
-        const isObj = entry && typeof entry === "object";
-        const hasParts = isObj && Array.isArray(entry.parts);
-        const chip = createEl("span", "stat-chip");
-        const rendered = setMixedContent(chip, hasParts ? entry.parts : (isObj ? entry.text : entry));
-        const itemText = isObj && entry.text !== undefined ? String(entry.text) : rendered;
-        chip.title = itemText;
-        applyBadgeTint(chip, isObj ? entry.key : itemText);
-        chipsWrap.appendChild(chip);
-      }
-    }
-
-    row.appendChild(chipsWrap);
-    return row;
-  }
-
-  function makeStatsTextRow(label, valueOrParts) {
-    const row = makeStatsRowShell(label);
-    const vEl = createEl("span", "stats-v");
-    vEl.title = setMixedContent(vEl, valueOrParts);
-    row.appendChild(vEl);
-    return row;
-  }
-
-  function makeTopToolsFooter(node, isSubagent) {
-    const stats = normalizeActivityStats(node?.activityStats);
-    const footer = createEl("div", isSubagent ? "card-footer-tools card-footer-tools-sub" : "card-footer-tools");
-    const toolItems = stats.topTools.map((tool) => ({
-      text: `${tool.name} (${tool.count})`,
-      parts: [`${tool.name} (`, { num: tool.count }, ")"],
-      key: tool.name
-    }));
-    footer.appendChild(makeChipListRow("Top Tools", toolItems, "None"));
-    return footer;
-  }
-
-  function makeStatsSection(node, isSubagent) {
-    const stats = normalizeActivityStats(node?.activityStats);
-    const section = createEl("div", isSubagent ? "agent-stats agent-stats-sub" : "agent-stats");
-    const skillItems = stats.skillsUsed.map((name) => ({ text: name, key: name }));
-    const skillsEmpty = stats.skillsUsedCount > 0 ? [{ num: stats.skillsUsedCount }, " used"] : "None";
-
-    section.append(
-      makeStatsTextRow("Activity", ["Turns: ", { num: stats.turnsCount }, " · Tools: ", { num: stats.toolCallsCount }]),
-      makeStatsTextRow("Files", [{ num: stats.filesReadCount }, " read · ", { num: stats.filesCreatedCount }, " created · ", { num: stats.filesEditedCount }, " edited"]),
-      makeChipListRow(["Skills (", { num: stats.skillsUsedCount }, ")"], skillItems, skillsEmpty)
+  function makeMetricLine(label, valueText, pctText, healthClass, pct) {
+    const item = createEl("div", "metric-item");
+    const row = createEl("div", "metric-line");
+    row.append(
+      createEl("span", "metric-k", label),
+      createEl("span", "metric-v", valueText),
+      createEl("span", healthClass ? `metric-tag ${healthClass}` : "metric-tag", pctText)
     );
-    return section;
+
+    const clampedPct = clampPercent(pct);
+    const bar = createEl("div", "metric-bar");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-label", label);
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", String(Math.round(clampedPct * 10) / 10));
+
+    const fill = createEl("div", healthClass ? `metric-fill ${healthClass}` : "metric-fill");
+    fill.style.width = `${clampedPct}%`;
+    bar.appendChild(fill);
+
+    item.append(row, bar);
+    return item;
   }
 
-  function makeMetricsStack(node, className) {
+  function makeTurnsItem(label, count) {
+    const wrap = createEl("span", "turns-item");
+    wrap.append(
+      createEl("span", "metric-lbl", label),
+      createEl("strong", "metric-val stat-num", String(count))
+    );
+    return wrap;
+  }
+
+  function makeMetricsColumn(node, stats) {
     const ctxPct = clampPercent(node.percentUsed ?? 0);
     const cachePct = clampPercent(node.hitRatioPercent ?? 0);
     const compPct = clampPercent(node.percentCompacted ?? 0);
@@ -333,14 +243,102 @@
       ? `${node.activeTokensFormatted} / ${node.thresholdTokensFormatted}`
       : `${node.trajectoryKb ?? 0} / ${node.thresholdKb ?? 0} KB`;
 
-    const stack = document.createElement("div");
-    stack.className = className;
+    const turnsRow = createEl("div", "turns-row");
+    turnsRow.append(
+      makeTurnsItem("Turns", stats.turnsCount),
+      makeTurnsItem("Tool calls", stats.toolCallsCount)
+    );
+
+    const stack = createEl("div", "rows-stack metrics-stack");
     stack.append(
       makeMetricLine("Context", ctxText, formatPercent(ctxPct), healthClassUsage(ctxPct), ctxPct),
       makeMetricLine("Cache", cacheText, formatPercent(cachePct), healthClassCache(cachePct), cachePct),
-      makeMetricLine("Compaction", compText, formatPercent(compPct), healthClassUsage(compPct), compPct)
+      makeMetricLine("Compact", compText, formatPercent(compPct), healthClassUsage(compPct), compPct),
+      turnsRow
     );
     return stack;
+  }
+
+  function makeFilesColumn(stats) {
+    const col = createEl("div", "files-vert");
+    const entries = [
+      ["Read", stats.filesReadCount],
+      ["Created", stats.filesCreatedCount],
+      ["Edited", stats.filesEditedCount]
+    ];
+    for (const [label, count] of entries) {
+      const item = createEl("div", "file-stat");
+      item.append(
+        createEl("span", "metric-lbl", label),
+        createEl("strong", "metric-val stat-num", String(count))
+      );
+      col.appendChild(item);
+    }
+    return col;
+  }
+
+  function buildSkillEntries(stats) {
+    return stats.skillsUsed.map((name) => ({ key: name, text: name }));
+  }
+
+  function buildToolEntries(stats) {
+    return stats.topTools.map((tool) => ({
+      key: tool.name,
+      name: tool.name,
+      count: tool.count,
+      text: `${tool.name} (${tool.count})`
+    }));
+  }
+
+  function makeTagChip(entry) {
+    const chip = createEl("span", "stat-chip");
+    if (entry.count !== undefined) {
+      chip.append(
+        document.createTextNode(`${entry.name} (`),
+        createEl("strong", "stat-num", String(entry.count)),
+        document.createTextNode(")")
+      );
+    } else {
+      chip.textContent = entry.text;
+    }
+    chip.title = entry.text;
+    applyBadgeTint(chip, entry.key || entry.text);
+    return chip;
+  }
+
+  function appendTagItems(container, entries) {
+    if (entries.length === 0) {
+      container.appendChild(createEl("span", "stat-none", "None"));
+      return;
+    }
+    for (const entry of entries) {
+      container.appendChild(makeTagChip(entry));
+    }
+  }
+
+  function makeTagColumn(label, entries) {
+    const col = createEl("div", "tag-col");
+    const lbl = createEl("span", "metric-lbl", label);
+    lbl.title = label;
+    const stack = createEl("div", "tag-stack");
+    appendTagItems(stack, entries);
+    col.append(lbl, stack);
+    return col;
+  }
+
+  function makeSubagentTagsFooter(stats) {
+    const footer = createEl("div", "sub-tags-footer");
+
+    const skillsGroup = createEl("div", "tag-group");
+    skillsGroup.appendChild(createEl("span", "metric-lbl", "Skills"));
+    appendTagItems(skillsGroup, buildSkillEntries(stats));
+
+    const toolsGroup = createEl("div", "tag-group");
+    toolsGroup.appendChild(createEl("span", "metric-lbl", "Tools"));
+    appendTagItems(toolsGroup, buildToolEntries(stats));
+
+    footer.append(skillsGroup, toolsGroup);
+    return footer;
   }
 
   const STEP_STATUS_ICONS = { done: "✓", in_progress: "▶", failed: "✕", skipped: "–", pending: "○" };
@@ -353,10 +351,7 @@
     const totalCount = toNonNegativeCount(activeTask.totalCount);
     const badgeText = `${currentIndex}/${totalCount}: ${currentTitle}`;
 
-    const badge = document.createElement("span");
-    badge.className = "step-badge";
-    badge.textContent = badgeText;
-
+    const badge = createEl("span", "step-badge", badgeText);
     const steps = Array.isArray(activeTask.steps) ? activeTask.steps : [];
     const lines = steps
       .filter((step) => step && typeof step.title === "string" && step.title.trim().length > 0)
@@ -431,17 +426,18 @@
     const metaRow = buildMetaRow(root, "main", "main-meta-row", "main-role", "main-model-name");
     const header = buildClickableCardHeader({ headRow, metaRow, displayText, conversationId: convId });
 
-    const body = document.createElement("div");
-    body.className = "main-body has-stats";
-    body.append(
-      makeMetricsStack(root, "metrics-stack"),
-      makeStatsSection(root, false)
-    );
+    const stats = normalizeActivityStats(root?.activityStats);
+    const showDetails = displayMode !== "simple";
+    const body = createEl("div", showDetails ? "main-body is-detailed" : "main-body is-simple");
+    body.append(makeMetricsColumn(root, stats), makeFilesColumn(stats));
+    if (showDetails) {
+      body.append(
+        makeTagColumn("Skills", buildSkillEntries(stats)),
+        makeTagColumn("Tools", buildToolEntries(stats))
+      );
+    }
 
     card.append(header, body);
-    if (displayMode !== "simple") {
-      card.appendChild(makeTopToolsFooter(root, false));
-    }
     return card;
   }
 
@@ -462,20 +458,14 @@
     const metaRow = buildMetaRow(sub, "subagent", "sub-meta-row", "sub-role", "sub-model-name");
     const header = buildClickableCardHeader({ headRow, metaRow, displayText, conversationId: convId });
 
-    const showDetails = displayMode !== "simple";
-    const body = document.createElement("div");
-    body.className = showDetails ? "sub-body has-stats" : "sub-body";
-    body.appendChild(makeMetricsStack(sub, "sub-stack"));
-
-    if (showDetails) {
-      body.appendChild(makeStatsSection(sub, true));
-    }
+    const stats = normalizeActivityStats(sub?.activityStats);
+    const body = createEl("div", "sub-body");
+    body.append(makeMetricsColumn(sub, stats), makeFilesColumn(stats));
 
     card.append(header, body);
-    if (showDetails) {
-      card.appendChild(makeTopToolsFooter(sub, true));
+    if (displayMode !== "simple") {
+      card.appendChild(makeSubagentTagsFooter(stats));
     }
-
     return card;
   }
 

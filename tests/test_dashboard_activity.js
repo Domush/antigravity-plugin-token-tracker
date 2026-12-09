@@ -395,6 +395,21 @@ export async function runDashboardActivityTests() {
       srv = await startStandaloneServer(tmpHome);
       const base = `http://127.0.0.1:${srv.port}`;
 
+      const htmlRes = await fetch(`${base}/`);
+      assert.strictEqual(htmlRes.status, 200);
+      assert.strictEqual(htmlRes.headers.get("content-type")?.includes("text/html"), true);
+      const htmlText = await htmlRes.text();
+      const baseLinkIdx = htmlText.indexOf('<link rel="stylesheet" href="/base.css">');
+      const stylesLinkIdx = htmlText.indexOf('<link rel="stylesheet" href="/styles.css">');
+      assert.strictEqual(baseLinkIdx !== -1 && stylesLinkIdx !== -1 && baseLinkIdx < stylesLinkIdx, true);
+
+      const baseCssRes = await fetch(`${base}/base.css`);
+      assert.strictEqual(baseCssRes.status, 200);
+      assert.strictEqual(baseCssRes.headers.get("content-type")?.includes("text/css"), true);
+      const baseCssText = await baseCssRes.text();
+      assert.strictEqual(baseCssText.includes("--tt-lbl-size: 10px;"), true);
+      assert.strictEqual(baseCssText.includes("--tt-val-size: 10.5px;"), true);
+
       const getInitial = await fetch(`${base}/api/preferences`);
       assert.strictEqual(getInitial.status, 200);
       assert.deepStrictEqual(await getInitial.json(), { ok: true, displayMode: "detailed" });
