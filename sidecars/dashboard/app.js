@@ -4,6 +4,7 @@ const POLL_INTERVAL_MS = 3000;
 const {
   clampPercent,
   formatPercent,
+  formatIdleElapsed,
   buildMainCard,
   buildSubagentCard
 } = window.TokenTrackerCards;
@@ -17,6 +18,10 @@ let latestRequestId = 0;
 let activePollRequestId = 0;
 let isPollInFlight = false;
 let pollTimerId = null;
+const activeTreePointers = new Set();
+const activeTreeKeys = new Set();
+let pendingAgentTree = null;
+let pendingFlushTimerId = null;
 
 function isValidDisplayMode(value) {
   return value === "simple" || value === "detailed";
@@ -65,6 +70,89 @@ function syncIdleWindowButtons() {
   }
 }
 
+function isTreeInteractionActive() {
+  return activeTreePointers.size > 0 || activeTreeKeys.size > 0 || pendingFlushTimerId !== null;
+}
+
+function schedulePendingTreeFlush() {
+  if (activeTreePointers.size > 0 || activeTreeKeys.size > 0 || pendingFlushTimerId !== null || pendingAgentTree === null) return;
+  pendingFlushTimerId = setTimeout(() => {
+    pendingFlushTimerId = null;
+    if (activeTreePointers.size > 0 || activeTreeKeys.size > 0 || pendingAgentTree === null) return;
+    const nextTree = pendingAgentTree;
+    pendingAgentTree = null;
+    renderAgentTree(nextTree);
+  }, 0);
+}
+
+function bindTreeInteractionGuards() {
+  const container = document.getElementById("tt-tree-root");
+  if (!container) return;
+  container.addEventListener("pointerdown", (e) => activeTreePointers.add(e?.pointerId ?? "mouse"));
+  const releasePointer = (e) => {
+    if (activeTreePointers.delete(e?.pointerId ?? "mouse")) schedulePendingTreeFlush();
+  };
+  window.addEventListener("pointerup", releasePointer);
+  window.addEventListener("pointercancel", releasePointer);
+  container.addEventListener("keydown", (e) => {
+    if (e?.key === "Enter" || e?.key === " ") activeTreeKeys.add(e.key);
+  });
+  window.addEventListener("keyup", (e) => {
+    if (activeTreeKeys.delete(e?.key)) schedulePendingTreeFlush();
+  });
+  window.addEventListener("blur", () => {
+    if (activeTreePointers.size === 0 && activeTreeKeys.size === 0) return;
+    activeTreePointers.clear();
+    activeTreeKeys.clear();
+    schedulePendingTreeFlush();
+  });
+}
+
+function resolveUniqueNodeKey(node, index, seenKeys) {
+  const base = typeof node?.conversationId === "string" && node.conversationId.trim()
+    ? node.conversationId.trim()
+    : `__idx_${index}`;
+  let key = base;
+  for (let suffix = 1; seenKeys.has(key); suffix += 1) key = `${base}#${suffix}`;
+  seenKeys.add(key);
+  return key;
+}
+
+function computeCardSignature(node, mode) {
+  const idleElapsed = typeof formatIdleElapsed === "function"
+    ? formatIdleElapsed(node?.lastActivityAt || node?.lastUpdatedAt)
+    : "";
+  const { children: _children, ...cardData } = node || {};
+  return JSON.stringify({ mode, idleElapsed, cardData });
+}
+
+function reconcileCard(prevCard, node, mode, builderFn, key) {
+  const sig = computeCardSignature(node, mode);
+  if (prevCard && prevCard.getAttribute("data-render-sig") === sig) return prevCard;
+  const card = builderFn(node, mode);
+  card.setAttribute("data-conv-id", key);
+  card.setAttribute("data-render-sig", sig);
+  return card;
+}
+
+function indexChildrenByKey(parent, className) {
+  const map = new Map();
+  for (const child of Array.from(parent.children)) {
+    if (className && !child.classList?.contains(className)) continue;
+    const key = child.getAttribute?.("data-conv-id");
+    if (key && !map.has(key)) map.set(key, child);
+  }
+  return map;
+}
+
+function reconcileChildOrder(parent, desired) {
+  for (let i = 0; i < desired.length; i += 1) {
+    const current = parent.children[i] || null;
+    if (current !== desired[i]) parent.insertBefore(desired[i], current);
+  }
+  while (parent.children.length > desired.length) parent.lastElementChild?.remove();
+}
+
 function renderAgentTree(agentTree) {
   syncDisplayModeButton();
   syncIdleWindowButtons();
@@ -72,50 +160,66 @@ function renderAgentTree(agentTree) {
   const countsEl = document.getElementById("tt-agents-counts");
   if (!container || !countsEl) return;
 
+  if (isTreeInteractionActive()) {
+    pendingAgentTree = agentTree;
+    return;
+  }
+  pendingAgentTree = null;
+
   const roots = Array.isArray(agentTree?.roots) ? agentTree.roots : [];
   const mainCount = typeof agentTree?.mainCount === "number" ? agentTree.mainCount : roots.length;
   const subCount = typeof agentTree?.subagentCount === "number"
     ? agentTree.subagentCount
-    : roots.reduce((sum, root) => {
-        const visibleKids = Array.isArray(root.children)
-          ? root.children.filter(Boolean)
-          : [];
-        return sum + visibleKids.length;
-      }, 0);
-
+    : roots.reduce((sum, root) => sum + (Array.isArray(root.children) ? root.children.filter(Boolean).length : 0), 0);
   countsEl.textContent = `${mainCount} Main · ${subCount} Subagents`;
-  container.replaceChildren();
 
   if (roots.length === 0) {
+    const emptyText = idleWindow === "2m" ? "No active agents detected." : `No agents active within the last ${idleWindow}.`;
+    const prevEmpty = container.children.length === 1 && container.children[0].classList?.contains("empty-state") ? container.children[0] : null;
+    if (prevEmpty) {
+      if (prevEmpty.textContent !== emptyText) prevEmpty.textContent = emptyText;
+      return;
+    }
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = idleWindow === "2m"
-      ? "No active agents detected."
-      : `No agents active within the last ${idleWindow}.`;
-    container.appendChild(empty);
+    empty.textContent = emptyText;
+    container.replaceChildren(empty);
     return;
   }
 
-  for (const root of roots) {
-    const group = document.createElement("div");
-    group.className = "tree-group";
-    group.appendChild(buildMainCard(root, displayMode));
-
-    const visibleChildren = Array.isArray(root.children)
-      ? root.children.filter(Boolean)
-      : [];
-
-    if (visibleChildren.length > 0) {
-      const branch = document.createElement("div");
-      branch.className = "sub-branch";
-      for (const sub of visibleChildren) {
-        branch.appendChild(buildSubagentCard(sub, displayMode));
-      }
-      group.appendChild(branch);
+  const existingGroups = indexChildrenByKey(container, "tree-group");
+  const seenRootKeys = new Set();
+  const desiredGroups = roots.map((root, i) => {
+    const rootKey = resolveUniqueNodeKey(root, i, seenRootKeys);
+    let group = existingGroups.get(rootKey);
+    if (!group) {
+      group = document.createElement("div");
+      group.className = "tree-group";
+      group.setAttribute("data-conv-id", rootKey);
     }
 
-    container.appendChild(group);
-  }
+    const prevMain = group.children[0]?.classList?.contains("main-card") ? group.children[0] : null;
+    const groupChildren = [reconcileCard(prevMain, root, displayMode, buildMainCard, rootKey)];
+    const visibleChildren = Array.isArray(root.children) ? root.children.filter(Boolean) : [];
+    if (visibleChildren.length > 0) {
+      let branch = Array.from(group.children).find((el) => el.classList?.contains("sub-branch"));
+      if (!branch) {
+        branch = document.createElement("div");
+        branch.className = "sub-branch";
+      }
+      const existingSubs = indexChildrenByKey(branch, "sub-card");
+      const seenSubKeys = new Set();
+      const desiredSubs = visibleChildren.map((sub, j) => {
+        const subKey = resolveUniqueNodeKey(sub, j, seenSubKeys);
+        return reconcileCard(existingSubs.get(subKey), sub, displayMode, buildSubagentCard, subKey);
+      });
+      reconcileChildOrder(branch, desiredSubs);
+      groupChildren.push(branch);
+    }
+    reconcileChildOrder(group, groupChildren);
+    return group;
+  });
+  reconcileChildOrder(container, desiredGroups);
 }
 
 function renderQuotaCard(prefix, bucket) {
@@ -340,6 +444,7 @@ for (const btn of document.querySelectorAll("[data-idle-window]")) {
   });
 }
 
+bindTreeInteractionGuards();
 syncDisplayModeButton();
 syncIdleWindowButtons();
 hydrateDisplayModePreference();

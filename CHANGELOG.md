@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.4.1] - 2026-12-24
+
+### Improved
+- **Reliable Single-Click Conversation Switching**: Smoothly preserves card controls in place across live telemetry refreshes so clicking or activating any session or subagent title switches conversations immediately on the first try.
+- **Persistent Parent Context for Viewed Subagents**: Keeps the parent main session visible in the agent tree whenever you are actively viewing one of its subagents, maintaining full hierarchy context regardless of idle timespan filters.
+
 ## [1.4.0] - 2026-12-09
 
 ### Improved

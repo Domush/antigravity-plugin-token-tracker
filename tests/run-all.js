@@ -32,6 +32,7 @@ import { runAgentTreeTests } from "./test_agent_tree.js";
 import { runDashboardActivityTests } from "./test_dashboard_activity.js";
 import { runDashboardCardsTests } from "./test_dashboard_cards.js";
 import { runMcpStatusToolTests } from "./test_mcp_status_tool.js";
+import { runDashboardFixesTests } from "./test_dashboard_fixes.js";
 
 /**
  * Executes the complete test matrix.
@@ -223,6 +224,18 @@ export async function runAllTests() {
   } catch (err) {
     console.error(`[CRITICAL] MCP Status Tool suite crashed: ${err.message}`);
     suiteResults.push({ name: "MCP Status Tool", passed: 0, failed: 1 });
+    totalFailed++;
+  }
+
+  // Suite 13: Dashboard Click Stability & Parent Retention
+  try {
+    const res = await runDashboardFixesTests();
+    suiteResults.push({ name: "Dashboard Fixes", ...res });
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error(`[CRITICAL] Dashboard Fixes suite crashed: ${err.message}`);
+    suiteResults.push({ name: "Dashboard Fixes", passed: 0, failed: 1 });
     totalFailed++;
   }
 
