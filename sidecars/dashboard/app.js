@@ -1,4 +1,6 @@
 const DISPLAY_MODE_STORAGE_KEY = "tt-display-mode";
+const IDLE_WINDOW_STORAGE_KEY = "tt-idle-window";
+const VALID_IDLE_WINDOWS = new Set(["2m", "5m", "10m", "20m", "30m", "1h"]);
 const POLL_INTERVAL_MS = 3000;
 
 const {
@@ -11,8 +13,12 @@ const {
 
 let displayMode = readDisplayMode();
 let prefRevision = 0;
-let idleWindow = "2m";
+let displayPrefSavesInFlight = 0;
+const storedIdleWindow = readStoredIdleWindow();
+let idleWindow = storedIdleWindow || "2m";
+let hasIdleWindowValue = storedIdleWindow !== null;
 let idleWindowRevision = 0;
+let idlePrefSavesInFlight = 0;
 let lastAgentTree = null;
 let latestRequestId = 0;
 let activePollRequestId = 0;
@@ -23,25 +29,29 @@ const activeTreeKeys = new Set();
 let pendingAgentTree = null;
 let pendingFlushTimerId = null;
 
-function isValidDisplayMode(value) {
-  return value === "simple" || value === "detailed";
-}
-
-function readDisplayMode() {
+function readStoredPref(key, validator, fallback) {
   try {
-    return window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY) === "simple" ? "simple" : "detailed";
+    const value = window.localStorage.getItem(key);
+    return validator(value) ? value : fallback;
   } catch {
-    return "detailed";
+    return fallback;
   }
 }
 
-function writeDisplayMode(mode) {
+function writeStoredPref(key, value) {
   try {
-    window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, mode);
+    window.localStorage.setItem(key, value);
   } catch (err) {
-    console.debug("Storage restricted for displayMode:", err?.message || String(err));
+    console.debug(`Storage restricted for ${key}:`, err?.message || String(err));
   }
 }
+
+function isValidDisplayMode(value) { return value === "simple" || value === "detailed"; }
+function isValidIdleWindow(value) { return typeof value === "string" && VALID_IDLE_WINDOWS.has(value); }
+function readDisplayMode() { return readStoredPref(DISPLAY_MODE_STORAGE_KEY, isValidDisplayMode, "detailed"); }
+function writeDisplayMode(mode) { writeStoredPref(DISPLAY_MODE_STORAGE_KEY, mode); }
+function readStoredIdleWindow() { return readStoredPref(IDLE_WINDOW_STORAGE_KEY, isValidIdleWindow, null); }
+function writeStoredIdleWindow(nextWindow) { writeStoredPref(IDLE_WINDOW_STORAGE_KEY, nextWindow); }
 
 function syncDisplayModeButton() {
   const btn = document.getElementById("tt-detail-mode-btn");
@@ -53,11 +63,22 @@ function syncDisplayModeButton() {
 }
 
 function applyServerDisplayMode(serverMode, reqPrefRevision) {
-  if (reqPrefRevision !== prefRevision) return false;
+  if (displayPrefSavesInFlight > 0 || reqPrefRevision !== prefRevision) return false;
   if (!isValidDisplayMode(serverMode) || serverMode === displayMode) return false;
   displayMode = serverMode;
   writeDisplayMode(displayMode);
   syncDisplayModeButton();
+  return true;
+}
+
+function applyServerIdleWindow(serverWindow, reqIdleRevision, { allowWhileSaving = false } = {}) {
+  if ((!allowWhileSaving && idlePrefSavesInFlight > 0) || reqIdleRevision !== idleWindowRevision) return false;
+  if (!isValidIdleWindow(serverWindow)) return false;
+  hasIdleWindowValue = true;
+  writeStoredIdleWindow(serverWindow);
+  if (serverWindow === idleWindow) return false;
+  idleWindow = serverWindow;
+  syncIdleWindowButtons();
   return true;
 }
 
@@ -314,28 +335,42 @@ async function requestApi(url, options = {}) {
     : fetch(url, init);
 }
 
-async function persistDisplayModePreference(mode, targetRevision) {
+async function persistPreferencePatch(patch, { displayRev = null, idleRev = null } = {}) {
+  const updatingDisplay = displayRev !== null;
+  const updatingIdle = idleRev !== null;
+  if (updatingDisplay) displayPrefSavesInFlight += 1;
+  if (updatingIdle) idlePrefSavesInFlight += 1;
   try {
     const res = await requestApi("/api/preferences", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ displayMode: mode })
+      body: JSON.stringify(patch)
     });
     if (!res?.ok) {
-      console.debug("Failed to persist displayMode preference:", res?.status);
+      console.debug("Failed to persist dashboard preferences:", res?.status);
       return;
     }
     const body = await res.json().catch(() => null);
-    if (applyServerDisplayMode(body?.displayMode, targetRevision) && lastAgentTree) {
-      renderAgentTree(lastAgentTree);
+    if (updatingDisplay && displayRev === prefRevision && isValidDisplayMode(body?.displayMode) && body.displayMode !== displayMode) {
+      displayMode = body.displayMode;
+      writeDisplayMode(displayMode);
+      syncDisplayModeButton();
+      if (lastAgentTree) renderAgentTree(lastAgentTree);
+    }
+    if (updatingIdle && applyServerIdleWindow(body?.idleWindow, idleRev, { allowWhileSaving: true })) {
+      updateDashboard(false, { bypassInFlight: true });
     }
   } catch (err) {
-    console.debug("Failed to persist displayMode preference:", err?.message || String(err));
+    console.debug("Failed to persist dashboard preferences:", err?.message || String(err));
+  } finally {
+    if (updatingDisplay) displayPrefSavesInFlight = Math.max(0, displayPrefSavesInFlight - 1);
+    if (updatingIdle) idlePrefSavesInFlight = Math.max(0, idlePrefSavesInFlight - 1);
   }
 }
 
-async function hydrateDisplayModePreference() {
+async function hydrateDashboardPreferences() {
   const reqPrefRevision = prefRevision;
+  const reqIdleRevision = idleWindowRevision;
   try {
     const res = await requestApi("/api/preferences");
     if (!res?.ok) return;
@@ -343,8 +378,11 @@ async function hydrateDisplayModePreference() {
     if (applyServerDisplayMode(body?.displayMode, reqPrefRevision) && lastAgentTree) {
       renderAgentTree(lastAgentTree);
     }
+    if (applyServerIdleWindow(body?.idleWindow, reqIdleRevision)) {
+      updateDashboard(false, { bypassInFlight: true });
+    }
   } catch (err) {
-    console.debug("Unable to hydrate displayMode preference:", err?.message || String(err));
+    console.debug("Unable to hydrate dashboard preferences:", err?.message || String(err));
   }
 }
 
@@ -356,6 +394,7 @@ async function updateDashboard(forceRefresh = false, { bypassInFlight = false } 
   const reqPrefRevision = prefRevision;
   const reqIdleWindow = idleWindow;
   const reqIdleWindowRevision = idleWindowRevision;
+  const sentIdleWindow = hasIdleWindowValue ? reqIdleWindow : null;
   if (!forceRefresh) {
     activePollRequestId = requestId;
     isPollInFlight = true;
@@ -366,7 +405,7 @@ async function updateDashboard(forceRefresh = false, { bypassInFlight = false } 
     const pinnedConvId = getPinnedConversationId();
     const params = new URLSearchParams();
     if (pinnedConvId) params.set("conversationId", pinnedConvId);
-    params.set("idleWindow", reqIdleWindow);
+    if (sentIdleWindow) params.set("idleWindow", sentIdleWindow);
     const query = params.toString();
     const url = query ? `${endpoint}?${query}` : endpoint;
 
@@ -382,6 +421,11 @@ async function updateDashboard(forceRefresh = false, { bypassInFlight = false } 
     if (liveDot) liveDot.classList.toggle("offline", !data?.ok);
 
     applyServerDisplayMode(data?.preferences?.displayMode, reqPrefRevision);
+    const hydratedIdleWindow = applyServerIdleWindow(data?.preferences?.idleWindow, reqIdleWindowRevision);
+    if (hydratedIdleWindow && sentIdleWindow !== null && sentIdleWindow !== idleWindow) {
+      updateDashboard(false, { bypassInFlight: true });
+      return;
+    }
     renderQuotas(data?.quota);
     lastAgentTree = data?.agentTree || buildFallbackTreeFromTelemetry(data);
     renderAgentTree(lastAgentTree);
@@ -413,33 +457,28 @@ document.getElementById("tt-detail-mode-btn")?.addEventListener("click", () => {
   displayMode = displayMode === "simple" ? "detailed" : "simple";
   writeDisplayMode(displayMode);
   syncDisplayModeButton();
-  if (lastAgentTree) {
-    renderAgentTree(lastAgentTree);
-  }
-  persistDisplayModePreference(displayMode, targetRevision);
+  if (lastAgentTree) renderAgentTree(lastAgentTree);
+  persistPreferencePatch({ displayMode }, { displayRev: targetRevision });
 });
 
 document.getElementById("tt-refresh-btn")?.addEventListener("click", () => {
-  if (pollTimerId !== null) {
-    clearTimeout(pollTimerId);
-    pollTimerId = null;
-  }
+  if (pollTimerId !== null) { clearTimeout(pollTimerId); pollTimerId = null; }
   updateDashboard(true).finally(scheduleNextPoll);
 });
 
 for (const btn of document.querySelectorAll("[data-idle-window]")) {
   btn.addEventListener("click", () => {
     const nextWindow = btn.getAttribute("data-idle-window");
-    if (!nextWindow) return;
-    if (nextWindow !== idleWindow) {
+    if (!isValidIdleWindow(nextWindow)) return;
+    if (nextWindow !== idleWindow || !hasIdleWindowValue) {
       idleWindow = nextWindow;
+      hasIdleWindowValue = true;
       idleWindowRevision += 1;
+      writeStoredIdleWindow(idleWindow);
       syncIdleWindowButtons();
+      persistPreferencePatch({ idleWindow }, { idleRev: idleWindowRevision });
     }
-    if (pollTimerId !== null) {
-      clearTimeout(pollTimerId);
-      pollTimerId = null;
-    }
+    if (pollTimerId !== null) { clearTimeout(pollTimerId); pollTimerId = null; }
     updateDashboard(false, { bypassInFlight: true }).finally(scheduleNextPoll);
   });
 }
@@ -447,5 +486,5 @@ for (const btn of document.querySelectorAll("[data-idle-window]")) {
 bindTreeInteractionGuards();
 syncDisplayModeButton();
 syncIdleWindowButtons();
-hydrateDisplayModePreference();
+hydrateDashboardPreferences();
 updateDashboard(false).finally(scheduleNextPoll);

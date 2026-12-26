@@ -103,7 +103,7 @@ const getRenderedCss = () => fs.readFileSync(CSS_FILE, "utf8");
 const getRenderedCardsJs = () => fs.readFileSync(CARDS_JS_FILE, "utf8");
 const getRenderedAppJs = () => fs.readFileSync(APP_JS_FILE, "utf8");
 
-function getTelemetryPayload(preferredConvId = null, forceRefresh = false, { includeAgents = true, idleWindow = "2m" } = {}) {
+function getTelemetryPayload(preferredConvId = null, forceRefresh = false, { includeAgents = true, idleWindow = null } = {}) {
   return buildTelemetryPayload({
     tracker,
     quotaService,
@@ -115,10 +115,30 @@ function getTelemetryPayload(preferredConvId = null, forceRefresh = false, { inc
 }
 
 function parseTelemetryRequestOptions(data, fallbackConvId = null) {
-  const idleWindow = resolveIdleWindowConfig(data?.idleWindow).key;
+  const rawIdleWindow = data?.idleWindow;
+  let idleWindow = null;
+  if (rawIdleWindow !== null && rawIdleWindow !== undefined) {
+    if (typeof rawIdleWindow !== "string" || rawIdleWindow.trim() !== "") {
+      idleWindow = resolveIdleWindowConfig(rawIdleWindow).key;
+    }
+  }
   const explicitConvId = normalizeConversationId(data?.conversationId) || normalizeConversationId(fallbackConvId);
   const includeAgents = parseIncludeAgentsFlag(data?.includeAgents);
   return { explicitConvId, includeAgents, idleWindow };
+}
+
+function buildPreferencePatch(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new TypeError("Request body must be an object containing displayMode and/or idleWindow.");
+  }
+  const patch = {};
+  if (Object.prototype.hasOwnProperty.call(data, "displayMode") && data.displayMode !== undefined) {
+    patch.displayMode = data.displayMode;
+  }
+  if (Object.prototype.hasOwnProperty.call(data, "idleWindow") && data.idleWindow !== undefined) {
+    patch.idleWindow = data.idleWindow;
+  }
+  return patch;
 }
 
 // Sidecar SDK Dynamic Import
@@ -213,7 +233,7 @@ if (isSidecarEnv) {
 
   app.api("/api/preferences", (data) => {
     try {
-      const prefs = writeDashboardPrefs({ displayMode: data?.displayMode });
+      const prefs = writeDashboardPrefs(buildPreferencePatch(data));
       return createJsonApiResponse({ ok: true, ...prefs });
     } catch (err) {
       if (err instanceof TypeError || err instanceof RangeError || err instanceof SyntaxError) {
@@ -377,7 +397,7 @@ if (isSidecarEnv) {
       if (req.method === "POST" && url.pathname === "/api/preferences") {
         try {
           const body = await readJsonBody(req);
-          const prefs = writeDashboardPrefs({ displayMode: body?.displayMode });
+          const prefs = writeDashboardPrefs(buildPreferencePatch(body));
           res.writeHead(200, { "Content-Type": "application/json", ...NO_CACHE_HEADERS });
           res.end(JSON.stringify({ ok: true, ...prefs }));
         } catch (err) {

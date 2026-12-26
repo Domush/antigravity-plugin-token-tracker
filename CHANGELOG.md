@@ -2,6 +2,13 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.6.0] - 2026-12-26
+
+### Improved
+- **Universal History Window Preference**: Remembers your chosen agent history timespan (`Active Agents`, `5m`, `10m`, `20m`, `30m`, `1h`) globally across all conversations and newly opened dashboards so switching agents always keeps your selected time filter.
+- **Gemini Helium & Expanded Thinking-Level Support**: Adds Gemini Helium and elemental Gemini model variants (including `minimal`, `extra`, `extra-high`, and `orchestrator` tiers) with accurate 1M context windows and compaction limits.
+- **Distinct Light-Brown Waiting State**: Refreshes live waiting status promptly even when step counts stay unchanged and highlights agents waiting for a response with a dedicated light-brown border, subtle tint, and icon clearly separating them from idle agents.
+
 ## [1.5.1] - 2026-12-25
 
 ### Improved

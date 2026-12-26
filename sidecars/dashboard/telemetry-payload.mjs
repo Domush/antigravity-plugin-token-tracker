@@ -97,7 +97,7 @@ async function fetchCascadeStepTelemetry(quotaService, conversationId, stepCount
  * @param {boolean} [params.forceRefresh=false]
  * @param {boolean} [params.includeAgents=true]
  * @param {string|null} [params.prefsPath=null]
- * @param {string} [params.idleWindow="2m"]
+ * @param {string|null} [params.idleWindow=null]
  * @returns {Promise<Object>}
  */
 export async function buildTelemetryPayload({
@@ -107,9 +107,14 @@ export async function buildTelemetryPayload({
   forceRefresh = false,
   includeAgents = true,
   prefsPath = null,
-  idleWindow = "2m"
+  idleWindow = null
 }) {
-  const { key: resolvedIdleWindow, idleGraceMs, includeIdleMain } = resolveIdleWindowConfig(idleWindow);
+  const preferences = readDashboardPrefs(prefsPath);
+  const requestedIdleWindow =
+    idleWindow === null || idleWindow === undefined || (typeof idleWindow === "string" && !idleWindow.trim())
+      ? preferences.idleWindow
+      : idleWindow;
+  const { key: resolvedIdleWindow, idleGraceMs, includeIdleMain } = resolveIdleWindowConfig(requestedIdleWindow);
   const explicitConvId = normalizeConversationId(preferredConvId);
   const convId = explicitConvId || readPersistedActiveConversationId();
 
@@ -182,6 +187,19 @@ export async function buildTelemetryPayload({
                   node.isActive = true;
                   if (typeof agentTree.totalActiveCount === "number") {
                     agentTree.totalActiveCount += 1;
+                  }
+                }
+              } else if (
+                usage.isWaitingForUser === false &&
+                node.runState === "waiting" &&
+                !getCascadeEntry(cascadeStatuses, node.conversationId)?.isWaiting
+              ) {
+                const isNodeRunning = Boolean(getCascadeEntry(cascadeStatuses, node.conversationId)?.isRunning);
+                node.runState = isNodeRunning ? "running" : "idle";
+                if (!isNodeRunning && node.isActive) {
+                  node.isActive = false;
+                  if (typeof agentTree.totalActiveCount === "number" && agentTree.totalActiveCount > 0) {
+                    agentTree.totalActiveCount -= 1;
                   }
                 }
               }
@@ -264,7 +282,7 @@ export async function buildTelemetryPayload({
       quota: quotaError
     },
     activityStats: mainStepTelemetry?.activityStats ?? null,
-    preferences: readDashboardPrefs(prefsPath),
+    preferences,
     idleWindow: resolvedIdleWindow,
     ...(includeAgents ? { agentTree } : {})
   };

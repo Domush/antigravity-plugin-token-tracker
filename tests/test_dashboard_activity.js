@@ -21,7 +21,8 @@ import {
   DEFAULT_DASHBOARD_PREFS,
   readDashboardPrefs,
   writeDashboardPrefs,
-  validateDisplayMode
+  validateDisplayMode,
+  validateIdleWindow
 } from "../lib/dashboard-prefs.js";
 import { buildTelemetryPayload } from "../sidecars/dashboard/telemetry-payload.mjs";
 
@@ -278,25 +279,34 @@ export async function runDashboardActivityTests() {
 
       fs.mkdirSync(path.dirname(prefsPath), { recursive: true });
       fs.writeFileSync(prefsPath, "{corrupt-json", "utf8");
-      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "detailed" });
-      fs.writeFileSync(prefsPath, JSON.stringify({ displayMode: "rings" }), "utf8");
-      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "detailed" });
+      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "detailed", idleWindow: "2m" });
+      fs.writeFileSync(prefsPath, JSON.stringify({ displayMode: "rings", idleWindow: "99m" }), "utf8");
+      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "detailed", idleWindow: "2m" });
+      fs.writeFileSync(prefsPath, JSON.stringify({ displayMode: "simple" }), "utf8");
+      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "simple", idleWindow: "2m" });
 
-      assert.deepStrictEqual(writeDashboardPrefs({ displayMode: "simple" }, prefsPath), { displayMode: "simple" });
-      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "simple" });
-      assert.deepStrictEqual(writeDashboardPrefs({ displayMode: "detailed" }, prefsPath), { displayMode: "detailed" });
-      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "detailed" });
+      assert.deepStrictEqual(writeDashboardPrefs({ displayMode: "simple" }, prefsPath), { displayMode: "simple", idleWindow: "2m" });
+      assert.deepStrictEqual(writeDashboardPrefs({ idleWindow: "10m" }, prefsPath), { displayMode: "simple", idleWindow: "10m" });
+      assert.deepStrictEqual(readDashboardPrefs(prefsPath), { displayMode: "simple", idleWindow: "10m" });
+      assert.deepStrictEqual(writeDashboardPrefs({ displayMode: "detailed" }, prefsPath), { displayMode: "detailed", idleWindow: "10m" });
+      assert.deepStrictEqual(writeDashboardPrefs({ idleWindow: "active" }, prefsPath), { displayMode: "detailed", idleWindow: "2m" });
       assert.deepStrictEqual(fs.readdirSync(path.dirname(prefsPath)).filter((f) => f.endsWith(".tmp")), []);
 
       for (const badType of [null, 123, {}, []]) {
         assert.throws(() => validateDisplayMode(badType), TypeError);
         assert.throws(() => writeDashboardPrefs({ displayMode: badType }, prefsPath), TypeError);
+        assert.throws(() => validateIdleWindow(badType), TypeError);
+        assert.throws(() => writeDashboardPrefs({ idleWindow: badType }, prefsPath), TypeError);
       }
       for (const badRange of ["rings", "", "   ", "compact"]) {
         assert.throws(() => validateDisplayMode(badRange), RangeError);
         assert.throws(() => writeDashboardPrefs({ displayMode: badRange }, prefsPath), RangeError);
       }
-      for (const badPrefs of [null, [], "simple"]) {
+      for (const badWin of ["99m", "", "   ", "all"]) {
+        assert.throws(() => validateIdleWindow(badWin), RangeError);
+        assert.throws(() => writeDashboardPrefs({ idleWindow: badWin }, prefsPath), RangeError);
+      }
+      for (const badPrefs of [null, [], "simple", {}]) {
         assert.throws(() => writeDashboardPrefs(badPrefs, prefsPath), TypeError);
       }
     } finally {
@@ -347,7 +357,7 @@ export async function runDashboardActivityTests() {
 
       const payload = await buildTelemetryPayload({ tracker, quotaService: mockQuota, preferredConvId: "main-conv", includeAgents: true, prefsPath });
       assert.strictEqual(payload.idleWindow, "2m");
-      assert.deepStrictEqual(payload.preferences, { displayMode: "simple" });
+      assert.deepStrictEqual(payload.preferences, { displayMode: "simple", idleWindow: "2m" });
       assert.deepStrictEqual(payload.activityStats, mainStats);
       assert.deepStrictEqual(payload.agentTree.roots.map((r) => r.conversationId), ["main-conv"]);
       assert.deepStrictEqual(payload.agentTree.roots[0].activityStats, mainStats);
@@ -356,6 +366,11 @@ export async function runDashboardActivityTests() {
       const payload10m = await buildTelemetryPayload({ tracker, quotaService: mockQuota, preferredConvId: "main-conv", includeAgents: true, prefsPath, idleWindow: "10m" });
       assert.strictEqual(payload10m.idleWindow, "10m");
       assert.deepStrictEqual(payload10m.agentTree.roots.map((r) => r.conversationId), ["main-conv", "idle-main-5m"]);
+
+      writeDashboardPrefs({ idleWindow: "10m" }, prefsPath);
+      const payloadFromPref = await buildTelemetryPayload({ tracker, quotaService: mockQuota, preferredConvId: "main-conv", includeAgents: true, prefsPath });
+      assert.strictEqual(payloadFromPref.idleWindow, "10m");
+      assert.deepStrictEqual(payloadFromPref.agentTree.roots.map((r) => r.conversationId), ["main-conv", "idle-main-5m"]);
 
       const sanitized = applyActivityStatsToTreeNode({}, {
         skillsUsed: [" s1 ", "", "s1", 42], toolCallsCount: -5, turnsCount: 3.9,
@@ -412,15 +427,21 @@ export async function runDashboardActivityTests() {
 
       const getInitial = await fetch(`${base}/api/preferences`);
       assert.strictEqual(getInitial.status, 200);
-      assert.deepStrictEqual(await getInitial.json(), { ok: true, displayMode: "detailed" });
+      assert.deepStrictEqual(await getInitial.json(), { ok: true, displayMode: "detailed", idleWindow: "2m" });
 
       const postSimple = await fetch(`${base}/api/preferences`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayMode: "simple" })
       });
       assert.strictEqual(postSimple.status, 200);
-      assert.deepStrictEqual(await postSimple.json(), { ok: true, displayMode: "simple" });
+      assert.deepStrictEqual(await postSimple.json(), { ok: true, displayMode: "simple", idleWindow: "2m" });
 
-      for (const badBody of ['{"displayMode":"rings"}', '{"displayMode":123}', "{malformed-json"]) {
+      const postWindow = await fetch(`${base}/api/preferences`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idleWindow: "5m" })
+      });
+      assert.strictEqual(postWindow.status, 200);
+      assert.deepStrictEqual(await postWindow.json(), { ok: true, displayMode: "simple", idleWindow: "5m" });
+
+      for (const badBody of ['{"displayMode":"rings"}', '{"displayMode":123}', '{"idleWindow":"99m"}', '{}', "{malformed-json"]) {
         const badRes = await fetch(`${base}/api/preferences`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: badBody
         });
@@ -434,12 +455,18 @@ export async function runDashboardActivityTests() {
       srv = await startStandaloneServer(tmpHome);
       const getAfterRestart = await fetch(`http://127.0.0.1:${srv.port}/api/preferences`);
       assert.strictEqual(getAfterRestart.status, 200);
-      assert.deepStrictEqual(await getAfterRestart.json(), { ok: true, displayMode: "simple" });
+      assert.deepStrictEqual(await getAfterRestart.json(), { ok: true, displayMode: "simple", idleWindow: "5m" });
+
+      const telemetryDefaultRes = await fetch(`http://127.0.0.1:${srv.port}/api/telemetry?includeAgents=0`);
+      assert.strictEqual(telemetryDefaultRes.status, 200);
+      const telemetryDefaultJson = await telemetryDefaultRes.json();
+      assert.deepStrictEqual(telemetryDefaultJson.preferences, { displayMode: "simple", idleWindow: "5m" });
+      assert.strictEqual(telemetryDefaultJson.idleWindow, "5m");
 
       const telemetryRes = await fetch(`http://127.0.0.1:${srv.port}/api/telemetry?includeAgents=0&idleWindow=10m`);
       assert.strictEqual(telemetryRes.status, 200);
       const telemetryJson = await telemetryRes.json();
-      assert.deepStrictEqual(telemetryJson.preferences, { displayMode: "simple" });
+      assert.deepStrictEqual(telemetryJson.preferences, { displayMode: "simple", idleWindow: "5m" });
       assert.strictEqual(telemetryJson.idleWindow, "10m");
 
       const badWindowRes = await fetch(`http://127.0.0.1:${srv.port}/api/telemetry?idleWindow=invalid`);

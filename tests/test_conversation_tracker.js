@@ -98,6 +98,11 @@ export async function runConversationTrackerTests() {
     const tracker = new ConversationTracker();
     const cases = [
       ["running gemini-4-hydrogen-xhigh now", "gemini-4-hydrogen-xhigh"],
+      ["using gemini-helium-high today", "gemini-helium-high"],
+      ["using gemini-4-helium-xhigh today", "gemini-4-helium-xhigh"],
+      ["Gemini Helium (High) active", "Gemini Helium (High)"],
+      ["Gemini Hydrogen (Medium) active", "Gemini Hydrogen (Medium)"],
+      ["gemini-neon-minimal active", "gemini-neon-minimal"],
       ["model: gemini-4-hydrogen-orchestrator!", "gemini-4-hydrogen-orchestrator"],
       ["using gemini-4-argon-high", "gemini-4-argon-high"],
       ["Gemini 4 Hydrogen (High) active", "Gemini 4 Hydrogen (High)"],

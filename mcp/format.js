@@ -124,7 +124,7 @@ export function formatStatusMarkdown(report) {
         const roleBase = normalizeDisplayText(sub.subagentType) || "subagent";
         const roleName = normalizeDisplayText(sub.subagentName) || normalizeDisplayText(sub.subagentRole);
         const role = roleName ? `${roleBase}: ${roleName}` : roleBase;
-        const stateLabel = sub.isActive ? "active" : "idle";
+        const stateLabel = sub.runState === "waiting" ? "waiting" : sub.isActive ? "active" : "idle";
         const compLeft = m.compaction.tokensRemainingFormatted
           ? `${m.compaction.tokensRemainingFormatted} left`
           : `~${m.compaction.kbRemaining ?? 0}KB left`;

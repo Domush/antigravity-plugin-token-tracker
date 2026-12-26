@@ -445,6 +445,7 @@ export async function runDashboardCardsTests() {
     const serverMjs = fs.readFileSync(path.join(DASHBOARD_DIR, "server.mjs"), "utf8");
 
     assert.strictEqual(/--tt-lbl-size:\s*10px;/.test(baseCss) && /--tt-val-size:\s*10.5px;/.test(baseCss), true);
+    assert.strictEqual(/--tt-waiting:\s*#c49a6c;/.test(baseCss) && /--tt-waiting-text:/.test(baseCss), true);
 
     const styleRules = [
       [/\.metric-k,\s*\.metric-lbl\s*\{[^}]*font-size:\s*var\(--tt-lbl-size\);/m, "uniform label size"],
@@ -459,7 +460,8 @@ export async function runDashboardCardsTests() {
       [/\.main-body\.is-detailed\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*1\.55fr\)\s+54px\s+minmax\(78px,\s*0\.75fr\)\s+minmax\(100px,\s*0\.95fr\);/m, "4-col main-body detailed"],
       [/\.sub-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+48px;/m, "2-col sub-body"],
       [/\.main-card\.state-running,\s*\.sub-card\.state-running\s*\{\s*--card-accent:\s*var\(--tt-primary\);/m, "running card border"],
-      [/\.main-card\.state-waiting,\s*\.sub-card\.state-waiting\s*\{\s*--card-accent:\s*var\(--tt-warning\);/m, "waiting card border"],
+      [/\.main-card\.state-waiting,\s*\.sub-card\.state-waiting\s*\{\s*--card-accent:\s*var\(--tt-waiting\);/m, "waiting card light-brown border"],
+      [/\.status-waiting\s*\{\s*color:\s*var\(--tt-waiting-text\);/m, "waiting status light-brown icon"],
       [/\.main-card\.state-error,\s*\.sub-card\.state-error\s*\{\s*--card-accent:\s*var\(--tt-danger\);/m, "error card border"],
       [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*background:\s*color-mix\(/m, "selected highlight"],
       [/\.main-card\.agent-tinted,\s*\.sub-card\.agent-tinted\s*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--agent-accent-idle\)/m, "idle desaturated agent bg"],
@@ -467,6 +469,7 @@ export async function runDashboardCardsTests() {
       [/\.main-card\.state-idle,\s*\.sub-card\.state-idle\s*\{\s*--card-status-border:\s*color-mix\(in srgb,\s*var\(--tt-muted\)/m, "idle gray status left border"],
       [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*border-bottom:\s*4px solid var\(--card-status-border\);/m, "thick bottom border on active card"],
       [/\.main-card\.agent-tinted\.state-running,[^}]*background:\s*color-mix\(in srgb,\s*var\(--agent-accent\)/m, "active agent bg"],
+      [/\.main-card\.agent-tinted\.state-waiting,[^}]*background:\s*color-mix\(in srgb,\s*var\(--tt-waiting\)/m, "waiting light-brown agent bg"],
       [/\.main-card\.agent-tinted\s+\.conv-name,[^}]*color:\s*color-mix\(in srgb,\s*var\(--agent-accent\)/m, "agent name deterministic color"],
       [/\.main-card\.agent-tinted\.state-idle:not\(\.is-current\)\s+\.conv-name,[^}]*color:\s*color-mix\(in srgb,\s*var\(--agent-accent-idle\)/m, "idle desaturated agent name"]
     ];
