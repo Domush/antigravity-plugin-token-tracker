@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.6.3] - 2026-12-26
+
+### Improved
+- **Streamlined Native-Only Experience**: Focuses the plugin and CLI entirely on the native Aux Pane dashboard and clean install/uninstall workflows for lighter, simpler operation without modifying the Antigravity app.
+- **Clearer, Organized Documentation**: Reorganizes the README into concise, easy-to-scan sections covering features, installation, CLI commands, dashboard controls, and project layout.
+
 ## [1.6.2] - 2026-12-26
 
 ### Added
@@ -117,6 +123,5 @@ All notable changes to `antigravity-plugin-token-tracker` will be documented in 
 ### Added
 - **Hybrid Telemetry Architecture**: Initial release combining read-only conversation database monitoring, Language Server Connect-RPC quota telemetry, and a loopback telemetry server.
 - **Comprehensive Model Catalog**: Context window sizing, display names, and quota group classification across Gemini, Claude, OpenAI, DeepSeek, and Grok models.
-- **In-App Status Bar Pill**: Non-destructive Electron status pill mounted directly inside the agent input bar with hover/click telemetry popover.
 - **Native Aux Pane Sidecar UI**: Real-time dashboard with 4-across Gemini and 3P quota telemetry cards and Antigravity light/dark theme synchronization.
-- **Lifecycle Hooks & Unified CLI**: Automated session tracking, proactive compaction advisory warnings, and 1-click `npx` install/uninstall and injector setup commands.
+- **Lifecycle Hooks & Unified CLI**: Automated session tracking, proactive compaction advisory warnings, and 1-click `npx` install/uninstall commands.

@@ -5,7 +5,6 @@
  * - quota service (test_quota_service.js)
  * - conversation tracker (test_conversation_tracker.js)
  * - telemetry server (test_telemetry_server.js)
- * - injector & ASAR offsets (test_injector_offset.js)
  * - hooks isolation
  * - unified CLI (test_cli.js)
  * - live hook usage & offline fallback (test_hooks_live_usage.js)
@@ -25,7 +24,6 @@ import { runModelsTests } from "./test_models.js";
 import { runQuotaServiceTests } from "./test_quota_service.js";
 import { runConversationTrackerTests } from "./test_conversation_tracker.js";
 import { runTelemetryServerTests } from "./test_telemetry_server.js";
-import { runInjectorOffsetTests } from "./test_injector_offset.js";
 import { runCliTests } from "./test_cli.js";
 import { runHooksLiveUsageTests } from "./test_hooks_live_usage.js";
 import { runAgentTreeTests } from "./test_agent_tree.js";
@@ -97,19 +95,7 @@ export async function runAllTests() {
     totalFailed++;
   }
 
-  // Suite 5: Injector & ASAR Offset Math
-  try {
-    const res = await runInjectorOffsetTests();
-    suiteResults.push({ name: "Injector & ASAR", ...res });
-    totalPassed += res.passed;
-    totalFailed += res.failed;
-  } catch (err) {
-    console.error(`[CRITICAL] Injector suite crashed: ${err.message}`);
-    suiteResults.push({ name: "Injector & ASAR", passed: 0, failed: 1 });
-    totalFailed++;
-  }
-
-  // Suite 6: Hook Module Isolation Test
+  // Suite 5: Hook Module Isolation Test
   console.log("--- Running hooks isolation tests ---");
   let hookPassed = 0;
   let hookFailed = 0;

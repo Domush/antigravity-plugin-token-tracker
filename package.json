@@ -1,8 +1,8 @@
 {
   "name": "antigravity-plugin-token-tracker",
   "displayName": "Token Tracker: A plugin for Google Antigravity App",
-  "version": "1.6.2",
-  "description": "Token Tracker plugin for Antigravity: real-time context window monitoring, prompt cache hit ratios, compaction countdowns, and Language Server quota telemetry via status-bar pill and native Aux Pane dashboard.",
+  "version": "1.6.3",
+  "description": "Token Tracker plugin for Antigravity: real-time context window monitoring, prompt cache hit ratios, compaction countdowns, and Language Server quota telemetry via native Aux Pane dashboard.",
   "type": "module",
   "license": "MIT",
   "author": "Phillip Webber <github@webbsense.com>",
@@ -34,8 +34,6 @@
   "scripts": {
     "test": "node tests/run-all.js",
     "audit-gate": "node scripts/audit-gate.js",
-    "install-injector": "node injector/install.js",
-    "uninstall-injector": "node injector/uninstall.js",
     "start-telemetry": "node lib/telemetry-server.js --start",
     "sidecar": "node sidecars/dashboard/server.mjs"
   },
@@ -48,7 +46,6 @@
     "bin",
     "lib",
     "hooks",
-    "injector",
     "mcp",
     "rules",
     "sidecars",

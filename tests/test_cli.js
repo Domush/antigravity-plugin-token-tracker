@@ -1,7 +1,7 @@
 /**
  * Antigravity Token Tracker — CLI Integration & Unit Test Suite.
  * Validates CLI argument parsing, --help, --version, workspace/global install & uninstall,
- * isolated dry-run injector execution, and negative-path error contracts.
+ * and negative-path error contracts.
  */
 
 import assert from "node:assert";
@@ -22,8 +22,6 @@ import {
   ESSENTIAL_FILES,
   ESSENTIAL_DIRS
 } from "../bin/cli.js";
-import { computeFileHash } from "../injector/install.js";
-import { buildSyntheticAsar } from "./test_injector_offset.js";
 import { registerCliMigrationTests } from "./test_cli_migration.js";
 import { registerCliSymlinkTests } from "./test_cli_symlinks.js";
 import { findMarketplacePluginDirs } from "../lib/cli-cleanup.js";
@@ -66,17 +64,15 @@ export async function runCliTests() {
   }
 
   // 1. Argument Parser Unit & Boundary Tests
-  test("cli: parseCliArgs parses commands, flags, empty argv, and dangling --path", () => {
+  test("cli: parseCliArgs parses commands, flags, empty argv, and unknown flags", () => {
     const resEmpty = parseCliArgs([]);
     assert.deepStrictEqual(resEmpty.commands, []);
     assert.deepStrictEqual(resEmpty.flags, {
       workspace: false,
       global: false,
-      dryRun: false,
       force: false,
       help: false,
       version: false,
-      path: null,
       unknownFlag: null
     });
 
@@ -96,18 +92,14 @@ export async function runCliTests() {
     const res4 = parseCliArgs(["--help"]);
     assert.strictEqual(res4.flags.help, true);
 
-    const res5 = parseCliArgs(["install-injector", "--dry-run", "--path", "C:/test/path"]);
-    assert.deepStrictEqual(res5.commands, ["install-injector"]);
-    assert.strictEqual(res5.flags.dryRun, true);
-    assert.strictEqual(res5.flags.path, "C:/test/path");
+    const res5 = parseCliArgs(["--unknown-flag"]);
+    assert.strictEqual(res5.flags.unknownFlag, "--unknown-flag");
 
-    const resDanglingPath = parseCliArgs(["install-injector", "--path"]);
-    assert.deepStrictEqual(resDanglingPath.commands, ["install-injector"]);
-    assert.strictEqual(resDanglingPath.flags.path, null);
-    assert.strictEqual(resDanglingPath.flags.unknownFlag, "--path");
+    const res6 = parseCliArgs(["install", "--dry-run"]);
+    assert.strictEqual(res6.flags.unknownFlag, "--dry-run");
 
-    const res6 = parseCliArgs(["--unknown-flag"]);
-    assert.strictEqual(res6.flags.unknownFlag, "--unknown-flag");
+    const res7 = parseCliArgs(["install", "--path"]);
+    assert.strictEqual(res7.flags.unknownFlag, "--path");
   });
 
   // 2. Target & Legacy Directory Resolution & Env Precedence
@@ -254,66 +246,12 @@ export async function runCliTests() {
     }
   });
 
-  // 8. Isolated CLI Injector Dry-Run Verification
-  test("cli: install-injector and uninstall-injector --dry-run operate non-destructively in isolated temp dirs", () => {
-    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ag-tt-cli-dryrun-"));
-
-    try {
-      const fakeHome = path.join(tempRoot, "home");
-      const resourcesDir = path.join(tempRoot, "resources");
-      fs.mkdirSync(fakeHome, { recursive: true });
-      fs.mkdirSync(resourcesDir, { recursive: true });
-
-      const childEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome };
-      const asarPath = path.join(resourcesDir, "app.asar");
-      const backupPath = `${asarPath}.token_tracker_backup`;
-      const pluginDataDir = path.join(fakeHome, ".gemini", "antigravity", "plugin_data", "token-tracker");
-      const statusBarDest = path.join(pluginDataDir, "status-bar.js");
-      const manifestPath = path.join(pluginDataDir, "install-manifest.json");
-      fs.writeFileSync(asarPath, buildSyntheticAsar({ "dist/preload.js": "console.log('preload');" }));
-      const initialHash = computeFileHash(asarPath);
-
-      const installDry = spawnSync(
-        process.execPath,
-        [cliPath, "install-injector", "--dry-run", "--path", resourcesDir],
-        { env: childEnv, encoding: "utf8" }
-      );
-      assert.strictEqual(installDry.status, 0, `install-injector --dry-run failed: ${installDry.stderr}`);
-      assert.strictEqual(installDry.stdout.includes("Dry-run complete: app.asar can be cleanly patched."), true);
-      assert.strictEqual(computeFileHash(asarPath), initialHash);
-      assert.strictEqual(fs.existsSync(backupPath), false);
-      assert.strictEqual(fs.existsSync(statusBarDest), false);
-      assert.strictEqual(fs.existsSync(manifestPath), false);
-
-      // Seed fake backup & script to verify uninstall --dry-run preserves both
-      fs.mkdirSync(pluginDataDir, { recursive: true });
-      fs.writeFileSync(backupPath, "pristine-backup-bytes");
-      fs.writeFileSync(statusBarDest, "// deployed script");
-      fs.writeFileSync(manifestPath, JSON.stringify({ asarPath, backupPath }));
-
-      const uninstallDry = spawnSync(
-        process.execPath,
-        [cliPath, "uninstall-injector", "--dry-run", "--path", resourcesDir],
-        { env: childEnv, encoding: "utf8" }
-      );
-      assert.strictEqual(uninstallDry.status, 0, `uninstall-injector --dry-run failed: ${uninstallDry.stderr}`);
-      assert.strictEqual(uninstallDry.stdout.includes(`Dry-run: backup would be restored to ${asarPath}.`), true);
-      assert.strictEqual(uninstallDry.stdout.includes(`Dry-run: script ${statusBarDest} would be removed.`), true);
-      assert.strictEqual(computeFileHash(asarPath), initialHash);
-      assert.strictEqual(fs.existsSync(backupPath), true);
-      assert.strictEqual(fs.existsSync(statusBarDest), true);
-      assert.strictEqual(fs.existsSync(manifestPath), true);
-
-      // Negative path: invalid --path fails fast with exit 1
-      const badPathRes = spawnSync(
-        process.execPath,
-        [cliPath, "install-injector", "--dry-run", "--path", path.join(tempRoot, "missing-resources")],
-        { env: childEnv, encoding: "utf8" }
-      );
-      assert.strictEqual(badPathRes.status, 1);
-      assert.strictEqual(badPathRes.stderr.includes("Specified Antigravity resources path does not exist"), true);
-    } finally {
-      fs.rmSync(tempRoot, { recursive: true, force: true });
+  // 8. Negative Path: Removed Injector Commands & Flags Exit Non-Zero
+  test("cli: removed injector commands and flags are rejected as unknown", () => {
+    for (const args of [["install-injector"], ["uninstall-injector"], ["install", "--dry-run"], ["install", "--path"]]) {
+      const res = spawnSync(process.execPath, [cliPath, ...args], { encoding: "utf8" });
+      assert.strictEqual(res.status, 1, `Expected exit 1 for [${args.join(" ")}]`);
+      assert.strictEqual(res.stderr.includes("Unknown command or option:"), true, `Expected unknown diagnostic for [${args.join(" ")}]`);
     }
   });
 

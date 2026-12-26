@@ -34,9 +34,6 @@ const REQUIRED_FILES = [
   "lib/conversation-tracker.js",
   "lib/telemetry-server.js",
   "hooks/pre-invocation.js",
-  "injector/status-bar.js",
-  "injector/install.js",
-  "injector/uninstall.js",
   "sidecars/dashboard/sidecar.json",
   "sidecars/dashboard/server.mjs",
   "sidecars/dashboard/index.html"

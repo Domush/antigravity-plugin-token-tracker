@@ -2,16 +2,14 @@
 
 /**
  * Antigravity Token Tracker — Unified NPX CLI.
- * Provides installation, uninstallation, status-bar Electron ASAR injection,
- * and workspace/global management for Google Antigravity.
+ * Provides installation, uninstallation, and workspace/global management
+ * for Google Antigravity.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { runInstall } from "../injector/install.js";
-import { runUninstall } from "../injector/uninstall.js";
 import {
   lstatOrNull,
   canonicalizeEntryPath,
@@ -38,7 +36,6 @@ export const ESSENTIAL_FILES = [
 export const ESSENTIAL_DIRS = [
   "lib",
   "hooks",
-  "injector",
   "mcp",
   "sidecars",
   "assets"
@@ -225,15 +222,11 @@ Usage:
 Commands:
   install             Install plugin into Antigravity
   uninstall           Remove installed plugin from Antigravity
-  install-injector    Patch Electron app.asar to enable in-app status bar pill
-  uninstall-injector  Restore pristine app.asar and remove status bar injector
 
 Options:
   --global, -g        Target global plugins directory (~/.gemini/config/plugins/token-tracker) [default]
   --workspace, -w     Target current workspace (.gemini/plugins/token-tracker)
   --force, -f         Install standalone copy even when a Marketplace-prefixed copy exists
-  --dry-run           Simulate injector installation/uninstallation without modifying files
-  --path <path>       Specify custom Antigravity resources directory for injector
   --help, -h          Show this help message
   --version, -v       Display version number
 `;
@@ -248,11 +241,9 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
   const flags = {
     workspace: false,
     global: false,
-    dryRun: false,
     force: false,
     help: false,
     version: false,
-    path: null,
     unknownFlag: null
   };
   const commands = [];
@@ -263,16 +254,12 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
       flags.workspace = true;
     } else if (arg === "--global" || arg === "-g") {
       flags.global = true;
-    } else if (arg === "--dry-run") {
-      flags.dryRun = true;
     } else if (arg === "--force" || arg === "-f") {
       flags.force = true;
     } else if (arg === "--help" || arg === "-h") {
       flags.help = true;
     } else if (arg === "--version" || arg === "-v") {
       flags.version = true;
-    } else if (arg === "--path" && i + 1 < argv.length) {
-      flags.path = argv[++i];
     } else if (!arg.startsWith("-")) {
       commands.push(arg);
     } else {
@@ -316,7 +303,7 @@ export async function main(argv = process.argv.slice(2), { exitProcess = true } 
     return exit(0);
   }
 
-  const VALID_COMMANDS = ["install", "uninstall", "install-injector", "uninstall-injector"];
+  const VALID_COMMANDS = ["install", "uninstall"];
   if (flags.unknownFlag || !VALID_COMMANDS.includes(command)) {
     const unknown = flags.unknownFlag || command;
     console.error(`\n❌ Unknown command or option: ${unknown}`);
@@ -387,26 +374,6 @@ export async function main(argv = process.argv.slice(2), { exitProcess = true } 
       return exit(0);
     } catch (err) {
       console.error(`\n❌ Uninstallation failed: ${err.message}\n`);
-      return exit(1);
-    }
-  }
-
-  if (command === "install-injector") {
-    try {
-      runInstall({ overridePath: flags.path, dryRun: flags.dryRun });
-      return exit(0);
-    } catch (err) {
-      console.error(`\n❌ Injector installation failed: ${err.message}\n`);
-      return exit(1);
-    }
-  }
-
-  if (command === "uninstall-injector") {
-    try {
-      runUninstall({ overridePath: flags.path, dryRun: flags.dryRun });
-      return exit(0);
-    } catch (err) {
-      console.error(`\n❌ Injector uninstallation failed: ${err.message}\n`);
       return exit(1);
     }
   }
