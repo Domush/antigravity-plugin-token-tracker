@@ -186,21 +186,22 @@
   }
 
   function computeBadgeAccentColor(labelKey) {
-    return `hsl(${computeLabelHue(labelKey)}, 58%, 50%)`;
+    return `hsl(${computeLabelHue(labelKey)}, 76%, 52%)`;
   }
 
   function computeAgentIdleAccentColor(labelKey) {
-    return `hsl(${computeLabelHue(labelKey)}, 28%, 48%)`;
+    return `hsl(${computeLabelHue(labelKey)}, 46%, 48%)`;
+  }
+
+  function addClass(el, className) {
+    if (el.classList && typeof el.classList.add === "function") el.classList.add(className);
+    else el.className = el.className ? `${el.className} ${className}` : className;
   }
 
   function applyAgentTint(cardEl, labelKey) {
     const key = typeof labelKey === "string" ? labelKey.trim() : "";
     if (!cardEl || !key || key === "--") return;
-    if (cardEl.classList && typeof cardEl.classList.add === "function") {
-      cardEl.classList.add("agent-tinted");
-    } else {
-      cardEl.className = cardEl.className ? `${cardEl.className} agent-tinted` : "agent-tinted";
-    }
+    addClass(cardEl, "agent-tinted");
     cardEl.style.setProperty("--agent-accent", computeBadgeAccentColor(key));
     cardEl.style.setProperty("--agent-accent-idle", computeAgentIdleAccentColor(key));
   }
@@ -208,11 +209,7 @@
   function applyBadgeTint(el, labelKey) {
     const key = typeof labelKey === "string" ? labelKey.trim() : "";
     if (!el || !key) return;
-    if (el.classList && typeof el.classList.add === "function") {
-      el.classList.add("badge-tinted");
-    } else {
-      el.className = el.className ? `${el.className} badge-tinted` : "badge-tinted";
-    }
+    addClass(el, "badge-tinted");
     el.style.setProperty("--badge-accent", computeBadgeAccentColor(key));
   }
 
@@ -411,11 +408,12 @@
     return headerBtn;
   }
 
-  function buildMetaRow(node, fallbackRole, rowClass, roleClass, modelClass) {
+  function resolveRoleText(node, fallbackRole) {
+    return typeof node?.subagentType === "string" && node.subagentType.trim() ? node.subagentType.trim() : fallbackRole;
+  }
+
+  function buildMetaRow(node, roleText, rowClass, roleClass, modelClass) {
     const row = createEl("div", rowClass);
-    const roleText = typeof node.subagentType === "string" && node.subagentType.trim()
-      ? node.subagentType.trim()
-      : fallbackRole;
     const roleEl = createEl("span", roleClass, roleText);
     roleEl.title = roleText;
     applyBadgeTint(roleEl, roleText);
@@ -437,13 +435,14 @@
     const shortId = typeof root.shortId === "string" && root.shortId.trim() ? root.shortId.trim() : "--";
     const convId = typeof root.conversationId === "string" ? root.conversationId.trim() : "";
     const displayText = convName || shortId;
-    applyAgentTint(card, displayText);
+    const roleText = resolveRoleText(root, "main");
+    applyAgentTint(card, roleText);
 
     const headRow = makeCardHeadRow({
       rowClass: "card-head", displayText, titleClass: convName ? "conv-name" : "short-id",
       statusNode: buildStatusIndicator(root), activeTask: root?.activityStats?.activeTask || root?.activeTask || null
     });
-    const metaRow = buildMetaRow(root, "main", "main-meta-row", "main-role", "main-model-name");
+    const metaRow = buildMetaRow(root, roleText, "main-meta-row", "main-role", "main-model-name");
     const header = buildClickableCardHeader({ headRow, metaRow, displayText, conversationId: convId });
 
     const stats = normalizeActivityStats(root?.activityStats);
@@ -470,13 +469,14 @@
     const shortId = typeof sub.shortId === "string" && sub.shortId.trim() ? sub.shortId.trim() : "--";
     const convId = typeof sub.conversationId === "string" ? sub.conversationId.trim() : "";
     const displayText = subName || shortId;
-    applyAgentTint(card, displayText);
+    const roleText = resolveRoleText(sub, "subagent");
+    applyAgentTint(card, roleText);
 
     const headRow = makeCardHeadRow({
       rowClass: "sub-head", displayText, titleClass: subName ? "sub-name" : "short-id sub-name-fallback",
       statusNode: buildStatusIndicator(sub), activeTask: sub?.activityStats?.activeTask || sub?.activeTask || null
     });
-    const metaRow = buildMetaRow(sub, "subagent", "sub-meta-row", "sub-role", "sub-model-name");
+    const metaRow = buildMetaRow(sub, roleText, "sub-meta-row", "sub-role", "sub-model-name");
     const header = buildClickableCardHeader({ headRow, metaRow, displayText, conversationId: convId });
 
     const stats = normalizeActivityStats(sub?.activityStats);

@@ -416,25 +416,26 @@ export async function runDashboardCardsTests() {
 
     const getAgentAccent = (el) => el.style.getPropertyValue("--agent-accent") || el.style["--agent-accent"] || "";
     const getAgentIdle = (el) => el.style.getPropertyValue("--agent-accent-idle") || el.style["--agent-accent-idle"] || "";
-    const mainUpper = cards.buildMainCard({ ...mainNode, conversationName: "  MAIN SESSION  " }, "simple");
+    const mainUpper = cards.buildMainCard({ ...mainNode, conversationName: "Different Title", subagentType: "  MAIN  " }, "simple");
     assert.strictEqual(hasClass(cardA, "agent-tinted") && hasClass(mainUpper, "agent-tinted"), true);
-    assert.strictEqual(getAgentAccent(cardA), cards.computeBadgeAccentColor("Main Session"));
+    assert.strictEqual(getAgentAccent(cardA), cards.computeBadgeAccentColor("main"));
     assert.strictEqual(getAgentAccent(cardA), getAgentAccent(mainUpper));
-    assert.strictEqual(getAgentIdle(cardA), cards.computeAgentIdleAccentColor("Main Session"));
-    assert.match(getAgentIdle(cardA), /^hsl\(\d+,\s*28%,\s*48%\)$/);
-    const hueMatch = getAgentAccent(cardA).match(/^hsl\((\d+),\s*58%,\s*50%\)$/);
-    assert.strictEqual(Boolean(hueMatch), true);
-    const agentHue = Number(hueMatch[1]);
-    assert.strictEqual(agentHue >= 12 && agentHue < 230, true, `Expected non-pink hue in [12, 230), got ${agentHue}`);
+    assert.strictEqual(getAgentAccent(cardA), getAccent(findElements(cardA, (n) => hasClass(n, "main-role"))[0]));
+    assert.strictEqual(getAgentIdle(cardA), cards.computeAgentIdleAccentColor("main"));
+    assert.match(getAgentIdle(cardA), /^hsl\(\d+,\s*46%,\s*48%\)$/);
+    const hueMatch = getAgentAccent(cardA).match(/^hsl\((\d+),\s*76%,\s*52%\)$/);
+    assert.strictEqual(Boolean(hueMatch) && Number(hueMatch[1]) >= 12 && Number(hueMatch[1]) < 230, true);
     assert.strictEqual(getAgentAccent(subA), getAgentAccent(subB));
-    const subNamedX = cards.buildSubagentCard({ ...subNode, subagentName: "Codebase Researcher" }, "simple");
-    const subNamedY = cards.buildSubagentCard({ ...subNode, subagentName: "Database Debugger" }, "simple");
-    assert.notStrictEqual(getAgentAccent(subNamedX), getAgentAccent(subNamedY));
-    const fallbackShortCard = cards.buildMainCard({ ...mainNode, conversationName: "", shortId: "abc12345" }, "simple");
-    assert.strictEqual(hasClass(fallbackShortCard, "agent-tinted"), true);
-    assert.strictEqual(getAgentAccent(fallbackShortCard), cards.computeBadgeAccentColor("abc12345"));
-    const untitledCard = cards.buildMainCard({ ...mainNode, conversationName: "", shortId: "--" }, "simple");
-    assert.strictEqual(hasClass(untitledCard, "agent-tinted"), false);
+    assert.strictEqual(getAgentAccent(subA), getAccent(findElements(subA, (n) => hasClass(n, "sub-role"))[0]));
+    const subNamedX = cards.buildSubagentCard({ ...subNode, subagentName: "Database Debugger", subagentType: "qa" }, "simple");
+    const subNamedY = cards.buildSubagentCard({ ...subNode, subagentName: "UI Verifier", subagentType: "qa" }, "simple");
+    assert.strictEqual(getAgentAccent(subNamedX), getAgentAccent(subNamedY));
+    assert.strictEqual(getAgentAccent(subNamedX), getAccent(findElements(subNamedX, (n) => hasClass(n, "sub-role"))[0]));
+    assert.notStrictEqual(getAgentAccent(subNamedX), getAgentAccent(subC));
+    const fallbackRoleCard = cards.buildMainCard({ ...mainNode, conversationName: "", shortId: "abc12345", subagentType: "" }, "simple");
+    const fallbackSubCard = cards.buildSubagentCard({ ...subNode, subagentName: "", shortId: "--", subagentType: "" }, "simple");
+    assert.strictEqual(hasClass(fallbackRoleCard, "agent-tinted") && getAgentAccent(fallbackRoleCard) === cards.computeBadgeAccentColor("main"), true);
+    assert.strictEqual(hasClass(fallbackSubCard, "agent-tinted") && getAgentAccent(fallbackSubCard) === cards.computeBadgeAccentColor("subagent"), true);
   });
 
   test("CSS, HTML & server.mjs contracts: /base.css, uniform typography vars, square bars, 2-col sub-branch, zero removed selectors", () => {

@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.5.1] - 2026-12-25
+
+### Improved
+- **Consistent Role-Matched Card Colors**: Aligns every card's background and title color directly with its agent role badge so agents sharing the same role always share a unified color scheme.
+- **Crisper Translucent Card Backgrounds**: Replaces heavier opaque surface tints with lighter, more transparent color washes and higher hue saturation so text remains sharp and every card's color stays distinct instead of looking gray.
+
 ## [1.5.0] - 2026-12-25
 
 ### Improved
