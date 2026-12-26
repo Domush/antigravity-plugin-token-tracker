@@ -413,6 +413,28 @@ export async function runDashboardCardsTests() {
     assert.strictEqual(read4Accent.startsWith("hsl(") && read4Accent === read72Accent, true);
     assert.strictEqual(getAccent(findElements(subA, (n) => hasClass(n, "sub-role"))[0]), getAccent(findElements(subB, (n) => hasClass(n, "sub-role"))[0]));
     assert.notStrictEqual(getAccent(findElements(subA, (n) => hasClass(n, "sub-role"))[0]), getAccent(findElements(subC, (n) => hasClass(n, "sub-role"))[0]));
+
+    const getAgentAccent = (el) => el.style.getPropertyValue("--agent-accent") || el.style["--agent-accent"] || "";
+    const getAgentIdle = (el) => el.style.getPropertyValue("--agent-accent-idle") || el.style["--agent-accent-idle"] || "";
+    const mainUpper = cards.buildMainCard({ ...mainNode, conversationName: "  MAIN SESSION  " }, "simple");
+    assert.strictEqual(hasClass(cardA, "agent-tinted") && hasClass(mainUpper, "agent-tinted"), true);
+    assert.strictEqual(getAgentAccent(cardA), cards.computeBadgeAccentColor("Main Session"));
+    assert.strictEqual(getAgentAccent(cardA), getAgentAccent(mainUpper));
+    assert.strictEqual(getAgentIdle(cardA), cards.computeAgentIdleAccentColor("Main Session"));
+    assert.match(getAgentIdle(cardA), /^hsl\(\d+,\s*28%,\s*48%\)$/);
+    const hueMatch = getAgentAccent(cardA).match(/^hsl\((\d+),\s*58%,\s*50%\)$/);
+    assert.strictEqual(Boolean(hueMatch), true);
+    const agentHue = Number(hueMatch[1]);
+    assert.strictEqual(agentHue >= 12 && agentHue < 230, true, `Expected non-pink hue in [12, 230), got ${agentHue}`);
+    assert.strictEqual(getAgentAccent(subA), getAgentAccent(subB));
+    const subNamedX = cards.buildSubagentCard({ ...subNode, subagentName: "Codebase Researcher" }, "simple");
+    const subNamedY = cards.buildSubagentCard({ ...subNode, subagentName: "Database Debugger" }, "simple");
+    assert.notStrictEqual(getAgentAccent(subNamedX), getAgentAccent(subNamedY));
+    const fallbackShortCard = cards.buildMainCard({ ...mainNode, conversationName: "", shortId: "abc12345" }, "simple");
+    assert.strictEqual(hasClass(fallbackShortCard, "agent-tinted"), true);
+    assert.strictEqual(getAgentAccent(fallbackShortCard), cards.computeBadgeAccentColor("abc12345"));
+    const untitledCard = cards.buildMainCard({ ...mainNode, conversationName: "", shortId: "--" }, "simple");
+    assert.strictEqual(hasClass(untitledCard, "agent-tinted"), false);
   });
 
   test("CSS, HTML & server.mjs contracts: /base.css, uniform typography vars, square bars, 2-col sub-branch, zero removed selectors", () => {
@@ -428,15 +450,24 @@ export async function runDashboardCardsTests() {
       [/\.metric-v,\s*\.metric-val\s*\{[^}]*font-size:\s*var\(--tt-val-size\);/m, "uniform value size"],
       [/\.metric-bar\s*\{[^}]*border-radius:\s*0;/m, "square metric-bar"],
       [/\.metric-fill\s*\{[^}]*border-radius:\s*0;/m, "square metric-fill"],
-      [/\.sub-branch\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\);/m, "2-col sub-branch"],
+      [/\.sub-branch\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/m, "2-col sub-branch"],
       [/@media\s*\(max-width:\s*459px\)\s*\{\s*\.sub-branch\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/m, "1-col sub-branch breakpoint"],
+      [/@media\s*\(min-width:\s*700px\)\s*\{\s*\.sub-branch\s*\{\s*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/m, "3-col sub-branch breakpoint"],
+      [/@media\s*\(min-width:\s*940px\)\s*\{\s*\.sub-branch\s*\{\s*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/m, "4-col sub-branch breakpoint"],
       [/\.main-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+54px;/m, "2-col main-body simple"],
       [/\.main-body\.is-detailed\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*1\.55fr\)\s+54px\s+minmax\(78px,\s*0\.75fr\)\s+minmax\(100px,\s*0\.95fr\);/m, "4-col main-body detailed"],
       [/\.sub-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+48px;/m, "2-col sub-body"],
       [/\.main-card\.state-running,\s*\.sub-card\.state-running\s*\{\s*--card-accent:\s*var\(--tt-primary\);/m, "running card border"],
       [/\.main-card\.state-waiting,\s*\.sub-card\.state-waiting\s*\{\s*--card-accent:\s*var\(--tt-warning\);/m, "waiting card border"],
       [/\.main-card\.state-error,\s*\.sub-card\.state-error\s*\{\s*--card-accent:\s*var\(--tt-danger\);/m, "error card border"],
-      [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*background:\s*color-mix\(/m, "selected highlight"]
+      [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*background:\s*color-mix\(/m, "selected highlight"],
+      [/\.main-card\.agent-tinted,\s*\.sub-card\.agent-tinted\s*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--agent-accent-idle\)/m, "idle desaturated agent bg"],
+      [/border-left:\s*4px solid var\(--card-status-border\);/m, "thick status left border on all cards"],
+      [/\.main-card\.state-idle,\s*\.sub-card\.state-idle\s*\{\s*--card-status-border:\s*color-mix\(in srgb,\s*var\(--tt-muted\)/m, "idle gray status left border"],
+      [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*border-bottom:\s*4px solid var\(--card-status-border\);/m, "thick bottom border on active card"],
+      [/\.main-card\.agent-tinted\.state-running,[^}]*background:\s*color-mix\(in srgb,\s*var\(--agent-accent\)/m, "active agent bg"],
+      [/\.main-card\.agent-tinted\s+\.conv-name,[^}]*color:\s*color-mix\(in srgb,\s*var\(--agent-accent\)/m, "agent name deterministic color"],
+      [/\.main-card\.agent-tinted\.state-idle:not\(\.is-current\)\s+\.conv-name,[^}]*color:\s*color-mix\(in srgb,\s*var\(--agent-accent-idle\)/m, "idle desaturated agent name"]
     ];
     for (const [pattern, desc] of styleRules) {
       assert.strictEqual(pattern.test(stylesCss), true, `styles.css missing ${desc}`);

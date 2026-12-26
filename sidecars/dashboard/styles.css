@@ -2,10 +2,12 @@
 .main-card,
 .sub-card {
   --card-accent: var(--tt-muted);
+  --card-status-border: var(--card-accent);
   --card-base-bg: var(--tt-card-bg);
   container-type: inline-size;
   background: var(--card-base-bg);
   border: 1px solid var(--tt-border);
+  border-left: 4px solid var(--card-status-border);
   border-radius: 8px;
   overflow: hidden;
   display: flex;
@@ -14,6 +16,8 @@
 }
 
 .sub-card { --card-base-bg: var(--tt-card-sub); border-radius: 7px; }
+.main-card.state-idle, .sub-card.state-idle { --card-status-border: color-mix(in srgb, var(--tt-muted) 32%, transparent); }
+.main-card.state-idle.is-current, .sub-card.state-idle.is-current { --card-status-border: color-mix(in srgb, var(--tt-muted) 48%, transparent); }
 .main-card.state-running, .sub-card.state-running { --card-accent: var(--tt-primary); }
 .main-card.state-waiting, .sub-card.state-waiting { --card-accent: var(--tt-warning); }
 .main-card.state-error, .sub-card.state-error { --card-accent: var(--tt-danger); }
@@ -21,20 +25,83 @@
 .main-card.state-running, .main-card.state-waiting, .main-card.state-error,
 .sub-card.state-running, .sub-card.state-waiting, .sub-card.state-error {
   border-color: color-mix(in srgb, var(--card-accent) 52%, var(--tt-border));
+  border-left-color: var(--card-status-border);
 }
 
 .main-card.is-current,
 .sub-card.is-current {
   border-color: color-mix(in srgb, var(--card-accent) 62%, var(--tt-border));
+  border-left-color: var(--card-status-border);
+  border-bottom: 4px solid var(--card-status-border);
   background: color-mix(in srgb, var(--card-accent) 5%, var(--card-base-bg));
-  box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--card-accent) 65%, var(--tt-border));
 }
 
 .main-card.state-running.is-current, .main-card.state-waiting.is-current, .main-card.state-error.is-current,
 .sub-card.state-running.is-current, .sub-card.state-waiting.is-current, .sub-card.state-error.is-current {
   border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
+  border-left-color: var(--card-status-border);
+  border-bottom-color: var(--card-status-border);
   background: color-mix(in srgb, var(--card-accent) 6%, var(--card-base-bg));
-  box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
+}
+
+.main-card.agent-tinted,
+.sub-card.agent-tinted {
+  background: color-mix(in srgb, var(--agent-accent-idle) 12%, var(--card-base-bg));
+  border-color: color-mix(in srgb, var(--agent-accent-idle) 34%, var(--tt-border));
+  border-left-color: var(--card-status-border);
+}
+
+.main-card.agent-tinted.state-running,
+.main-card.agent-tinted.state-waiting,
+.sub-card.agent-tinted.state-running,
+.sub-card.agent-tinted.state-waiting {
+  background: color-mix(in srgb, var(--agent-accent) 13%, var(--card-base-bg));
+}
+
+.main-card.agent-tinted.state-running, .main-card.agent-tinted.state-waiting, .main-card.agent-tinted.state-error,
+.sub-card.agent-tinted.state-running, .sub-card.agent-tinted.state-waiting, .sub-card.agent-tinted.state-error {
+  border-color: color-mix(in srgb, var(--card-accent) 52%, var(--tt-border));
+  border-left-color: var(--card-status-border);
+}
+
+.main-card.agent-tinted.is-current,
+.sub-card.agent-tinted.is-current {
+  background: color-mix(in srgb, var(--agent-accent-idle) 15%, var(--card-base-bg));
+  border-color: color-mix(in srgb, var(--agent-accent-idle) 62%, var(--tt-border));
+  border-left-color: var(--card-status-border);
+  border-bottom: 4px solid var(--card-status-border);
+}
+
+.main-card.agent-tinted.state-running.is-current,
+.main-card.agent-tinted.state-waiting.is-current,
+.sub-card.agent-tinted.state-running.is-current,
+.sub-card.agent-tinted.state-waiting.is-current {
+  background: color-mix(in srgb, var(--agent-accent) 16%, var(--card-base-bg));
+  border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
+  border-left-color: var(--card-status-border);
+  border-bottom-color: var(--card-status-border);
+}
+
+.main-card.agent-tinted.state-error.is-current,
+.sub-card.agent-tinted.state-error.is-current {
+  background: color-mix(in srgb, var(--agent-accent-idle) 15%, var(--card-base-bg));
+  border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
+  border-left-color: var(--card-status-border);
+  border-bottom-color: var(--card-status-border);
+}
+
+.main-card.agent-tinted .conv-name,
+.main-card.agent-tinted .card-head .short-id,
+.sub-card.agent-tinted .sub-name,
+.sub-card.agent-tinted .sub-head .short-id {
+  color: color-mix(in srgb, var(--agent-accent) 56%, var(--tt-fg));
+}
+
+.main-card.agent-tinted.state-idle:not(.is-current) .conv-name,
+.main-card.agent-tinted.state-idle:not(.is-current) .card-head .short-id,
+.sub-card.agent-tinted.state-idle:not(.is-current) .sub-name,
+.sub-card.agent-tinted.state-idle:not(.is-current) .sub-head .short-id {
+  color: color-mix(in srgb, var(--agent-accent-idle) 52%, var(--tt-fg));
 }
 
 /* 2-Row Clickable Card Header */
@@ -160,18 +227,26 @@
   flex: 0 1 auto;
 }
 
-/* Subagent Fluid 2-Column Grid */
+/* Subagent Responsive 1–4 Column Grid */
 .sub-branch {
   margin-left: 10px;
   padding-left: 9px;
   border-left: 1.5px solid var(--tt-border);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 @media (max-width: 459px) {
   .sub-branch { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 700px) {
+  .sub-branch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 940px) {
+  .sub-branch { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Main & Subagent Compact Card Bodies */

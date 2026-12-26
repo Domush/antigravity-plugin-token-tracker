@@ -172,7 +172,7 @@
     };
   }
 
-  function computeBadgeAccentColor(labelKey) {
+  function computeLabelHue(labelKey) {
     const normalized = typeof labelKey === "string" ? labelKey.trim().toLowerCase() : "";
     let h = 2166136261;
     for (let i = 0; i < normalized.length; i += 1) {
@@ -182,8 +182,27 @@
     h ^= h >>> 16;
     h = Math.imul(h, 0x85ebca6b);
     h ^= h >>> 13;
-    const hue = (h >>> 0) % 360;
-    return `hsl(${hue}, 82%, 58%)`;
+    return 12 + ((h >>> 0) % 218);
+  }
+
+  function computeBadgeAccentColor(labelKey) {
+    return `hsl(${computeLabelHue(labelKey)}, 58%, 50%)`;
+  }
+
+  function computeAgentIdleAccentColor(labelKey) {
+    return `hsl(${computeLabelHue(labelKey)}, 28%, 48%)`;
+  }
+
+  function applyAgentTint(cardEl, labelKey) {
+    const key = typeof labelKey === "string" ? labelKey.trim() : "";
+    if (!cardEl || !key || key === "--") return;
+    if (cardEl.classList && typeof cardEl.classList.add === "function") {
+      cardEl.classList.add("agent-tinted");
+    } else {
+      cardEl.className = cardEl.className ? `${cardEl.className} agent-tinted` : "agent-tinted";
+    }
+    cardEl.style.setProperty("--agent-accent", computeBadgeAccentColor(key));
+    cardEl.style.setProperty("--agent-accent-idle", computeAgentIdleAccentColor(key));
   }
 
   function applyBadgeTint(el, labelKey) {
@@ -418,6 +437,7 @@
     const shortId = typeof root.shortId === "string" && root.shortId.trim() ? root.shortId.trim() : "--";
     const convId = typeof root.conversationId === "string" ? root.conversationId.trim() : "";
     const displayText = convName || shortId;
+    applyAgentTint(card, displayText);
 
     const headRow = makeCardHeadRow({
       rowClass: "card-head", displayText, titleClass: convName ? "conv-name" : "short-id",
@@ -450,6 +470,7 @@
     const shortId = typeof sub.shortId === "string" && sub.shortId.trim() ? sub.shortId.trim() : "--";
     const convId = typeof sub.conversationId === "string" ? sub.conversationId.trim() : "";
     const displayText = subName || shortId;
+    applyAgentTint(card, displayText);
 
     const headRow = makeCardHeadRow({
       rowClass: "sub-head", displayText, titleClass: subName ? "sub-name" : "short-id sub-name-fallback",
@@ -471,6 +492,7 @@
 
   window.TokenTrackerCards = {
     clampPercent, formatPercent, formatIdleElapsed, buildStatusIndicator,
-    onSelectConversation, normalizeActivityStats, computeBadgeAccentColor, buildMainCard, buildSubagentCard
+    onSelectConversation, normalizeActivityStats, computeBadgeAccentColor,
+    computeAgentIdleAccentColor, buildMainCard, buildSubagentCard
   };
 })();

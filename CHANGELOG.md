@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.5.0] - 2026-12-25
+
+### Improved
+- **Deterministic Agent Name Colors, Grounded Palette & Status Borders**: Gives every main session and subagent name a consistent color from a restrained developer palette, matching active card backgrounds to the agent's color and transitioning idle cards to a calmer, less-saturated shade of the same hue. Adds a thick status-colored left border to every card (blue processing, amber waiting, red error, softened translucent gray idle) and a matching thick bottom border to the currently selected card for instant scannability.
+- **Responsive Up-to-4-Column Subagent Grid**: Expands the subagent card grid to display 1, 2, 3, or up to 4 cards side by side as available width grows so wide panes fit more active subagents at a glance.
+
 ## [1.4.1] - 2026-12-24
 
 ### Improved
