@@ -2,7 +2,7 @@
 
 Production-grade Hybrid Token Tracker plugin for Antigravity providing real-time context window usage, prompt cache hit ratios, context compaction countdown, and Language Server quota telemetry via synchronized in-app UI and native Sidecar Aux Pane dashboard.
 
-<img width="821" height="721" alt="image_eb558b7f6940f451" src="https://github.com/user-attachments/assets/d369694d-69ce-4da2-b158-556b3f12b555" />
+<img width="815" height="934" alt="image_78dcb0cc068fb421" src="https://github.com/user-attachments/assets/1c396c2b-5c22-4b74-bc86-1cf9905d2336" />
 
 ---
 
