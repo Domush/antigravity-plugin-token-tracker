@@ -59,65 +59,54 @@
 
   function resolveCardState(node) {
     const raw = node?.runState || (node?.isActive ? "running" : "idle");
-    if (raw === "running" || raw === "waiting" || raw === "error") return raw;
+    if (raw === "running" || raw === "question" || raw === "waiting" || raw === "error") return raw;
     return "idle";
+  }
+
+  function makeStatusWrap(cls, title, spin, shapes) {
+    const wrap = createEl("span", `status-ind ${cls}`);
+    wrap.title = title;
+    const svg = createSvgEl("svg", { viewBox: "0 0 16 16", class: spin ? "status-svg status-spin" : "status-svg", "aria-hidden": "true" });
+    if (spin) svg.style.animationDelay = `-${Date.now() % 900}ms`;
+    svg.append(...shapes.map(([tag, attrs]) => createSvgEl(tag, attrs)));
+    wrap.appendChild(svg);
+    return wrap;
   }
 
   function buildStatusIndicator(node) {
     const state = resolveCardState(node);
-    const wrap = document.createElement("span");
-
     if (state === "running") {
-      wrap.className = "status-ind status-running";
-      wrap.title = "Processing";
-      const svg = createSvgEl("svg", { viewBox: "0 0 16 16", class: "status-svg status-spin", "aria-hidden": "true" });
-      svg.style.animationDelay = `-${Date.now() % 900}ms`;
-      svg.append(
-        createSvgEl("circle", { cx: 8, cy: 8, r: 5.5, fill: "none", stroke: "currentColor", "stroke-opacity": "0.24", "stroke-width": 2 }),
-        createSvgEl("path", { d: "M 8 2.5 A 5.5 5.5 0 0 1 13.5 8", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" })
-      );
-      wrap.appendChild(svg);
-      return wrap;
+      return makeStatusWrap("status-running", "Processing", true, [
+        ["circle", { cx: 8, cy: 8, r: 5.5, fill: "none", stroke: "currentColor", "stroke-opacity": "0.24", "stroke-width": 2 }],
+        ["path", { d: "M 8 2.5 A 5.5 5.5 0 0 1 13.5 8", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" }]
+      ]);
     }
-
+    if (state === "question") {
+      return makeStatusWrap("status-question", "Waiting for response", false, [
+        ["circle", { cx: 8, cy: 8, r: 6, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }],
+        ["path", { d: "M6.2 6.2a1.8 1.8 0 0 1 3.5.6c0 1.1-1.7 1.4-1.7 2.4", fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round" }],
+        ["circle", { cx: 8, cy: 11.5, r: 0.85, fill: "currentColor" }]
+      ]);
+    }
     if (state === "waiting") {
-      wrap.className = "status-ind status-waiting";
-      wrap.title = "Waiting for response";
-      const svg = createSvgEl("svg", { viewBox: "0 0 16 16", class: "status-svg", "aria-hidden": "true" });
-      svg.append(
-        createSvgEl("circle", { cx: 8, cy: 8, r: 6, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }),
-        createSvgEl("path", { d: "M6.2 6.2a1.8 1.8 0 0 1 3.5.6c0 1.1-1.7 1.4-1.7 2.4", fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round" }),
-        createSvgEl("circle", { cx: 8, cy: 11.5, r: 0.85, fill: "currentColor" })
-      );
-      wrap.appendChild(svg);
-      return wrap;
+      return makeStatusWrap("status-waiting", "Waiting on timer or background task", false, [
+        ["circle", { cx: 8, cy: 8, r: 5.8, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }],
+        ["path", { d: "M8 4.8v3.4l2.2 1.3", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round" }]
+      ]);
     }
-
     if (state === "error") {
-      wrap.className = "status-ind status-error";
-      wrap.title = "Ended with error";
-      const svg = createSvgEl("svg", { viewBox: "0 0 16 16", class: "status-svg", "aria-hidden": "true" });
-      svg.append(
-        createSvgEl("circle", { cx: 8, cy: 8, r: 6, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }),
-        createSvgEl("path", { d: "M8 4.6v4.1", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round" }),
-        createSvgEl("circle", { cx: 8, cy: 11.3, r: 0.85, fill: "currentColor" })
-      );
-      wrap.appendChild(svg);
-      return wrap;
+      return makeStatusWrap("status-error", "Ended with error", false, [
+        ["circle", { cx: 8, cy: 8, r: 6, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }],
+        ["path", { d: "M8 4.6v4.1", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round" }],
+        ["circle", { cx: 8, cy: 11.3, r: 0.85, fill: "currentColor" }]
+      ]);
     }
-
     const elapsed = formatIdleElapsed(node?.lastActivityAt || node?.lastUpdatedAt);
-    wrap.className = "status-ind status-idle";
-    wrap.title = elapsed ? `Idle (${elapsed})` : "Idle";
-    const svg = createSvgEl("svg", { viewBox: "0 0 16 16", class: "status-svg", "aria-hidden": "true" });
-    svg.append(
-      createSvgEl("circle", { cx: 8, cy: 8, r: 5.8, fill: "none", stroke: "currentColor", "stroke-width": 1.5 }),
-      createSvgEl("path", { d: "M8 4.8v3.4l2.2 1.3", fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round" })
-    );
-    wrap.appendChild(svg);
-    if (elapsed) {
-      wrap.appendChild(createEl("span", "status-idle-time", elapsed));
-    }
+    const wrap = makeStatusWrap("status-idle", elapsed ? `Idle (${elapsed})` : "Idle", false, [
+      ["circle", { cx: 8, cy: 8, r: 5.8, fill: "none", stroke: "currentColor", "stroke-width": 1.5 }],
+      ["rect", { x: 5.7, y: 5.7, width: 4.6, height: 4.6, rx: 0.9, fill: "currentColor" }]
+    ]);
+    if (elapsed) wrap.appendChild(createEl("span", "status-idle-time", elapsed));
     return wrap;
   }
 

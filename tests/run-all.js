@@ -33,6 +33,7 @@ import { runDashboardActivityTests } from "./test_dashboard_activity.js";
 import { runDashboardCardsTests } from "./test_dashboard_cards.js";
 import { runMcpStatusToolTests } from "./test_mcp_status_tool.js";
 import { runDashboardFixesTests } from "./test_dashboard_fixes.js";
+import { runWaitingStateTests } from "./test_waiting_state.js";
 
 /**
  * Executes the complete test matrix.
@@ -236,6 +237,18 @@ export async function runAllTests() {
   } catch (err) {
     console.error(`[CRITICAL] Dashboard Fixes suite crashed: ${err.message}`);
     suiteResults.push({ name: "Dashboard Fixes", passed: 0, failed: 1 });
+    totalFailed++;
+  }
+
+  // Suite 14: Waiting & Timer State Detection
+  try {
+    const res = await runWaitingStateTests();
+    suiteResults.push({ name: "Waiting State", ...res });
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error(`[CRITICAL] Waiting State suite crashed: ${err.message}`);
+    suiteResults.push({ name: "Waiting State", passed: 0, failed: 1 });
     totalFailed++;
   }
 

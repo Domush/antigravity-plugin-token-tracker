@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.6.1] - 2026-12-26
+
+### Improved
+- **Accurate Waiting & Timer State Detection**: Recognizes agents paused with active timers, running background tasks, or running child subagents as `waiting` (instead of `idle`), keeping them visible under Active Agents with a light-brown left status border while preserving each card's normal background color.
+- **Distinct Waiting Clock & Stopped Idle Icons**: Uses the clock icon in light brown for `waiting` / timer states, an amber `?` status solely for prompts awaiting user response (`ask_question` / approvals), and a dedicated stop-circle icon for stopped/idle sessions, and highlights the currently selected card with a thick top border matching its status color.
+
 ## [1.6.0] - 2026-12-26
 
 ### Improved

@@ -10,7 +10,7 @@
   --tt-primary: var(--primary, #3b82f6);
   --tt-success: #10b981;
   --tt-warning: #f59e0b;
-  --tt-waiting: #c49a6c;
+  --tt-waiting: #c8945e;
   --tt-danger: var(--error, #ef4444);
   --tt-accent-text: color-mix(in srgb, var(--tt-primary) 38%, var(--tt-fg));
   --tt-success-text: color-mix(in srgb, var(--tt-success) 72%, var(--tt-fg));

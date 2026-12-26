@@ -392,11 +392,11 @@ export async function runDashboardCardsTests() {
     }
 
     const inactiveMain = cards.buildMainCard({ ...mainNode, isCurrent: false, isActive: false, runState: "idle", lastActivityAt: new Date(Date.now() - 180_000).toISOString() }, "simple");
+    const questionSub = cards.buildSubagentCard({ ...subNode, isCurrent: false, isActive: true, runState: "question" }, "simple");
     const waitingSub = cards.buildSubagentCard({ ...subNode, isCurrent: false, isActive: false, runState: "waiting" }, "simple");
     const errorSub = cards.buildSubagentCard({ ...subNode, isCurrent: false, isActive: false, runState: "error" }, "simple");
-    assert.strictEqual(!hasClass(inactiveMain, "is-current") && hasClass(inactiveMain, "state-idle"), true);
-    assert.strictEqual(hasClass(waitingSub, "state-waiting") && hasClass(errorSub, "state-error"), true);
-    assert.strictEqual(findElements(waitingSub, (n) => hasClass(n, "status-waiting"))[0].title, "Waiting for response");
+    assert.strictEqual(!hasClass(inactiveMain, "is-current") && hasClass(inactiveMain, "state-idle") && hasClass(questionSub, "state-question") && hasClass(waitingSub, "state-waiting") && hasClass(errorSub, "state-error"), true);
+    assert.strictEqual(findElements(questionSub, (n) => hasClass(n, "status-question"))[0].title === "Waiting for response" && findElements(waitingSub, (n) => hasClass(n, "status-waiting"))[0].title === "Waiting on timer or background task" && findElements(waitingSub, (n) => n.tagName === "path" && n.getAttribute("d") === "M8 4.8v3.4l2.2 1.3").length === 1 && findElements(inactiveMain, (n) => n.tagName === "rect").length === 1, true);
     assert.strictEqual(cards.buildStatusIndicator({ runState: "error" }).title, "Ended with error");
 
     const cardA = cards.buildMainCard(mainNode, "detailed");
@@ -445,7 +445,7 @@ export async function runDashboardCardsTests() {
     const serverMjs = fs.readFileSync(path.join(DASHBOARD_DIR, "server.mjs"), "utf8");
 
     assert.strictEqual(/--tt-lbl-size:\s*10px;/.test(baseCss) && /--tt-val-size:\s*10.5px;/.test(baseCss), true);
-    assert.strictEqual(/--tt-waiting:\s*#c49a6c;/.test(baseCss) && /--tt-waiting-text:/.test(baseCss), true);
+    assert.strictEqual(/--tt-waiting:\s*#c8945e;/.test(baseCss) && /--tt-waiting-text:/.test(baseCss), true);
 
     const styleRules = [
       [/\.metric-k,\s*\.metric-lbl\s*\{[^}]*font-size:\s*var\(--tt-lbl-size\);/m, "uniform label size"],
@@ -460,16 +460,15 @@ export async function runDashboardCardsTests() {
       [/\.main-body\.is-detailed\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*1\.55fr\)\s+54px\s+minmax\(78px,\s*0\.75fr\)\s+minmax\(100px,\s*0\.95fr\);/m, "4-col main-body detailed"],
       [/\.sub-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+48px;/m, "2-col sub-body"],
       [/\.main-card\.state-running,\s*\.sub-card\.state-running\s*\{\s*--card-accent:\s*var\(--tt-primary\);/m, "running card border"],
-      [/\.main-card\.state-waiting,\s*\.sub-card\.state-waiting\s*\{\s*--card-accent:\s*var\(--tt-waiting\);/m, "waiting card light-brown border"],
-      [/\.status-waiting\s*\{\s*color:\s*var\(--tt-waiting-text\);/m, "waiting status light-brown icon"],
+      [/\.main-card\.state-question,\s*\.sub-card\.state-question\s*\{\s*--card-accent:\s*var\(--tt-warning\);/m, "question card amber border"], [/\.status-question\s*\{\s*color:\s*var\(--tt-warning-text\);/m, "question status amber icon"],
+      [/\.main-card\.state-waiting,\s*\.sub-card\.state-waiting\s*\{\s*--card-status-border:\s*var\(--tt-waiting\);/m, "waiting card light-brown left border"], [/\.status-waiting\s*\{\s*color:\s*var\(--tt-waiting-text\);/m, "waiting status light-brown icon"],
       [/\.main-card\.state-error,\s*\.sub-card\.state-error\s*\{\s*--card-accent:\s*var\(--tt-danger\);/m, "error card border"],
       [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*background:\s*color-mix\(/m, "selected highlight"],
       [/\.main-card\.agent-tinted,\s*\.sub-card\.agent-tinted\s*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--agent-accent-idle\)/m, "idle desaturated agent bg"],
       [/border-left:\s*4px solid var\(--card-status-border\);/m, "thick status left border on all cards"],
       [/\.main-card\.state-idle,\s*\.sub-card\.state-idle\s*\{\s*--card-status-border:\s*color-mix\(in srgb,\s*var\(--tt-muted\)/m, "idle gray status left border"],
-      [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*border-bottom:\s*4px solid var\(--card-status-border\);/m, "thick bottom border on active card"],
+      [/\.main-card\.is-current,\s*\.sub-card\.is-current\s*\{[^}]*border-top:\s*4px solid var\(--card-status-border\);/m, "thick top border on active card"],
       [/\.main-card\.agent-tinted\.state-running,[^}]*background:\s*color-mix\(in srgb,\s*var\(--agent-accent\)/m, "active agent bg"],
-      [/\.main-card\.agent-tinted\.state-waiting,[^}]*background:\s*color-mix\(in srgb,\s*var\(--tt-waiting\)/m, "waiting light-brown agent bg"],
       [/\.main-card\.agent-tinted\s+\.conv-name,[^}]*color:\s*color-mix\(in srgb,\s*var\(--agent-accent\)/m, "agent name deterministic color"],
       [/\.main-card\.agent-tinted\.state-idle:not\(\.is-current\)\s+\.conv-name,[^}]*color:\s*color-mix\(in srgb,\s*var\(--agent-accent-idle\)/m, "idle desaturated agent name"]
     ];
@@ -477,6 +476,7 @@ export async function runDashboardCardsTests() {
       assert.strictEqual(pattern.test(stylesCss), true, `styles.css missing ${desc}`);
     }
 
+    assert.strictEqual(/\.state-waiting[^{]*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--tt-waiting\)/m.test(stylesCss), false, "styles.css must not tint waiting background with --tt-waiting");
     for (const removedCls of REMOVED_CLASSES) {
       assert.strictEqual(stylesCss.includes(`.${removedCls}`), false, `styles.css must not define .${removedCls}`);
       assert.strictEqual(baseCss.includes(`.${removedCls}`), false, `base.css must not define .${removedCls}`);

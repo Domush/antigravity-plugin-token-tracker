@@ -19,11 +19,12 @@
 .main-card.state-idle, .sub-card.state-idle { --card-status-border: color-mix(in srgb, var(--tt-muted) 32%, transparent); }
 .main-card.state-idle.is-current, .sub-card.state-idle.is-current { --card-status-border: color-mix(in srgb, var(--tt-muted) 48%, transparent); }
 .main-card.state-running, .sub-card.state-running { --card-accent: var(--tt-primary); }
-.main-card.state-waiting, .sub-card.state-waiting { --card-accent: var(--tt-waiting); }
+.main-card.state-question, .sub-card.state-question { --card-accent: var(--tt-warning); }
+.main-card.state-waiting, .sub-card.state-waiting { --card-status-border: var(--tt-waiting); }
 .main-card.state-error, .sub-card.state-error { --card-accent: var(--tt-danger); }
 
-.main-card.state-running, .main-card.state-waiting, .main-card.state-error,
-.sub-card.state-running, .sub-card.state-waiting, .sub-card.state-error {
+.main-card.state-running, .main-card.state-question, .main-card.state-error,
+.sub-card.state-running, .sub-card.state-question, .sub-card.state-error {
   border-color: color-mix(in srgb, var(--card-accent) 52%, var(--tt-border));
   border-left-color: var(--card-status-border);
 }
@@ -32,15 +33,15 @@
 .sub-card.is-current {
   border-color: color-mix(in srgb, var(--card-accent) 62%, var(--tt-border));
   border-left-color: var(--card-status-border);
-  border-bottom: 4px solid var(--card-status-border);
+  border-top: 4px solid var(--card-status-border);
   background: color-mix(in srgb, var(--card-accent) 5%, var(--card-base-bg));
 }
 
-.main-card.state-running.is-current, .main-card.state-waiting.is-current, .main-card.state-error.is-current,
-.sub-card.state-running.is-current, .sub-card.state-waiting.is-current, .sub-card.state-error.is-current {
+.main-card.state-running.is-current, .main-card.state-question.is-current, .main-card.state-error.is-current,
+.sub-card.state-running.is-current, .sub-card.state-question.is-current, .sub-card.state-error.is-current {
   border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
   border-left-color: var(--card-status-border);
-  border-bottom-color: var(--card-status-border);
+  border-top-color: var(--card-status-border);
   background: color-mix(in srgb, var(--card-accent) 6%, var(--card-base-bg));
 }
 
@@ -56,13 +57,13 @@
   background: color-mix(in srgb, var(--agent-accent) 6%, transparent);
 }
 
-.main-card.agent-tinted.state-waiting,
-.sub-card.agent-tinted.state-waiting {
-  background: color-mix(in srgb, var(--tt-waiting) 10%, transparent);
+.main-card.agent-tinted.state-question,
+.sub-card.agent-tinted.state-question {
+  background: color-mix(in srgb, var(--tt-warning) 10%, transparent);
 }
 
-.main-card.agent-tinted.state-running, .main-card.agent-tinted.state-waiting, .main-card.agent-tinted.state-error,
-.sub-card.agent-tinted.state-running, .sub-card.agent-tinted.state-waiting, .sub-card.agent-tinted.state-error {
+.main-card.agent-tinted.state-running, .main-card.agent-tinted.state-question, .main-card.agent-tinted.state-error,
+.sub-card.agent-tinted.state-running, .sub-card.agent-tinted.state-question, .sub-card.agent-tinted.state-error {
   border-color: color-mix(in srgb, var(--card-accent) 52%, var(--tt-border));
   border-left-color: var(--card-status-border);
 }
@@ -72,7 +73,7 @@
   background: color-mix(in srgb, var(--agent-accent-idle) 7%, transparent);
   border-color: color-mix(in srgb, var(--agent-accent-idle) 62%, var(--tt-border));
   border-left-color: var(--card-status-border);
-  border-bottom: 4px solid var(--card-status-border);
+  border-top: 4px solid var(--card-status-border);
 }
 
 .main-card.agent-tinted.state-running.is-current,
@@ -80,15 +81,15 @@
   background: color-mix(in srgb, var(--agent-accent) 9%, transparent);
   border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
   border-left-color: var(--card-status-border);
-  border-bottom-color: var(--card-status-border);
+  border-top-color: var(--card-status-border);
 }
 
-.main-card.agent-tinted.state-waiting.is-current,
-.sub-card.agent-tinted.state-waiting.is-current {
-  background: color-mix(in srgb, var(--tt-waiting) 14%, transparent);
+.main-card.agent-tinted.state-question.is-current,
+.sub-card.agent-tinted.state-question.is-current {
+  background: color-mix(in srgb, var(--tt-warning) 14%, transparent);
   border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
   border-left-color: var(--card-status-border);
-  border-bottom-color: var(--card-status-border);
+  border-top-color: var(--card-status-border);
 }
 
 .main-card.agent-tinted.state-error.is-current,
@@ -96,7 +97,7 @@
   background: color-mix(in srgb, var(--agent-accent-idle) 7%, transparent);
   border-color: color-mix(in srgb, var(--card-accent) 82%, var(--tt-border));
   border-left-color: var(--card-status-border);
-  border-bottom-color: var(--card-status-border);
+  border-top-color: var(--card-status-border);
 }
 
 .main-card.agent-tinted .conv-name,
@@ -140,6 +141,7 @@
 .status-ind { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; line-height: 1; }
 .status-svg { width: 12px; height: 12px; display: block; }
 .status-running { color: color-mix(in srgb, var(--tt-primary) 50%, var(--tt-fg)); }
+.status-question { color: var(--tt-warning-text); }
 .status-waiting { color: var(--tt-waiting-text); }
 .status-error { color: var(--tt-danger); }
 .status-idle { color: var(--tt-muted); }

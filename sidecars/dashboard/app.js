@@ -290,7 +290,7 @@ function buildFallbackTreeFromTelemetry(data) {
         conversationName: convName,
         subagentType,
         isCurrent: true,
-        isActive: runState === "running" || runState === "waiting",
+        isActive: runState === "running" || runState === "waiting" || runState === "question",
         runState,
         lastActivityAt: data.lastActivityAt || null,
         modelName: data.model?.displayName || "Unknown",

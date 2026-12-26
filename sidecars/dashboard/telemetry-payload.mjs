@@ -181,8 +181,15 @@ export async function buildTelemetryPayload({
             const usage = stepTelemetry?.usage ?? null;
             if (usage) {
               applyModelUsageToTreeNode(node, usage, tracker.compactionThresholdBytes);
-              if (usage.isWaitingForUser && node.runState !== "error") {
-                node.runState = "waiting";
+              const nodeCascadeEntry = getCascadeEntry(cascadeStatuses, node.conversationId);
+              const isNodeRunning = Boolean(nodeCascadeEntry?.isRunning);
+              const isLiveQuestion = Boolean(usage.isWaitingForUser) || Boolean(nodeCascadeEntry?.isQuestion);
+              const isLiveWaiting =
+                Boolean(nodeCascadeEntry?.isWaiting) ||
+                (!isNodeRunning && Boolean(usage.hasActiveTimer));
+
+              if ((isLiveQuestion || isLiveWaiting) && node.runState !== "error") {
+                node.runState = isLiveQuestion ? "question" : "waiting";
                 if (!node.isActive) {
                   node.isActive = true;
                   if (typeof agentTree.totalActiveCount === "number") {
@@ -191,10 +198,11 @@ export async function buildTelemetryPayload({
                 }
               } else if (
                 usage.isWaitingForUser === false &&
-                node.runState === "waiting" &&
-                !getCascadeEntry(cascadeStatuses, node.conversationId)?.isWaiting
+                usage.hasActiveTimer !== true &&
+                (node.runState === "question" || node.runState === "waiting") &&
+                !nodeCascadeEntry?.isQuestion &&
+                !nodeCascadeEntry?.isWaiting
               ) {
-                const isNodeRunning = Boolean(getCascadeEntry(cascadeStatuses, node.conversationId)?.isRunning);
                 node.runState = isNodeRunning ? "running" : "idle";
                 if (!isNodeRunning && node.isActive) {
                   node.isActive = false;
@@ -227,9 +235,13 @@ export async function buildTelemetryPayload({
     resolvedRunState = matchingNode.runState;
   } else {
     const isError = cascadeEntry?.latestTerminationReason === "EXECUTOR_TERMINATION_REASON_ERROR";
-    const isWaiting = Boolean(mainUsage?.isWaitingForUser || cascadeEntry?.isWaiting);
+    const isQuestion = Boolean(mainUsage?.isWaitingForUser || cascadeEntry?.isQuestion);
+    const isWaiting = Boolean(
+      cascadeEntry?.isWaiting ||
+      (!cascadeEntry?.isRunning && mainUsage?.hasActiveTimer)
+    );
     const isRunning = Boolean(cascadeEntry?.isRunning);
-    resolvedRunState = isError ? "error" : isWaiting ? "waiting" : isRunning ? "running" : "idle";
+    resolvedRunState = isError ? "error" : isQuestion ? "question" : isWaiting ? "waiting" : isRunning ? "running" : "idle";
   }
   const lastActivityAt = matchingNode?.lastActivityAt || cascadeEntry?.lastModifiedTime || metrics?.lastModified || null;
 

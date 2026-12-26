@@ -469,8 +469,8 @@ export async function runAgentTreeTests() {
       const tree = findActiveAgentTree({ conversationsDir: convDir, cascadeStatuses, includeIdleMain: false, nowMs: NOW });
       assert.deepStrictEqual(tree.roots.map((r) => [r.conversationId, r.runState, r.isActive]), [
         ["main-self-script", "running", true],
-        ["main-wait-sqlite", "waiting", true],
-        ["main-wait-rpc", "waiting", true]
+        ["main-wait-sqlite", "question", true],
+        ["main-wait-rpc", "question", true]
       ]);
       assert.strictEqual(tree.mainCount, 3);
       assert.strictEqual(tree.subagentCount, 0);
