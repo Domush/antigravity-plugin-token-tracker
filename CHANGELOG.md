@@ -2,6 +2,15 @@
 
 All notable changes to `antigravity-plugin-token-tracker` will be documented in this file.
 
+## [1.6.2] - 2026-12-26
+
+### Added
+- **Live Agent Run-Time Duration**: Displays a continuously ticking run-time counter beside the status icon for active and waiting agents, measuring elapsed time since the agent was last idle (including time spent waiting on timers, background tasks, or subagents) and showing exact seconds under one minute while keeping `<1m` for idle duration.
+
+### Improved
+- **Darker Brown Waiting Border with Brighter Indicator**: Deepens the waiting/timer card left border to a richer dark brown so waiting cards stand out clearly from amber question cards, while brightening the clock icon and run-time text for comfortable contrast on both dark and light themes.
+- **Marketplace Install Detection in CLI**: Automatically detects existing Marketplace-prefixed plugin folders during `install` (preventing accidental duplicates unless `--force` is passed) and `uninstall` (leaving Marketplace-managed installs untouched and guiding users to the Plugins Manager).
+
 ## [1.6.1] - 2026-12-26
 
 ### Improved

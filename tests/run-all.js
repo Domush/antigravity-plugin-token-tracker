@@ -34,6 +34,7 @@ import { runDashboardCardsTests } from "./test_dashboard_cards.js";
 import { runMcpStatusToolTests } from "./test_mcp_status_tool.js";
 import { runDashboardFixesTests } from "./test_dashboard_fixes.js";
 import { runWaitingStateTests } from "./test_waiting_state.js";
+import { runRunTimerTests } from "./test_run_timer.js";
 
 /**
  * Executes the complete test matrix.
@@ -249,6 +250,18 @@ export async function runAllTests() {
   } catch (err) {
     console.error(`[CRITICAL] Waiting State suite crashed: ${err.message}`);
     suiteResults.push({ name: "Waiting State", passed: 0, failed: 1 });
+    totalFailed++;
+  }
+
+  // Suite 15: Run-Time Tracking & Darker Waiting Border
+  try {
+    const res = await runRunTimerTests();
+    suiteResults.push({ name: "Run Timer", ...res });
+    totalPassed += res.passed;
+    totalFailed += res.failed;
+  } catch (err) {
+    console.error(`[CRITICAL] Run Timer suite crashed: ${err.message}`);
+    suiteResults.push({ name: "Run Timer", passed: 0, failed: 1 });
     totalFailed++;
   }
 

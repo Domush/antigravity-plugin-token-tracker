@@ -18,6 +18,9 @@ import { DEFAULT_CONTEXT_WINDOW, getModelCompactionThreshold } from "../../lib/m
 import { findActiveAgentTree } from "../../lib/agent-tree.js";
 import { resolveIdleWindowConfig } from "../../lib/agent-history.js";
 import { getCascadeEntry } from "../../lib/active-status.js";
+import { RunTimerTracker } from "../../lib/run-timer.js";
+
+const defaultRunTimerTracker = new RunTimerTracker();
 
 /**
  * Normalizes an optional conversation ID string.
@@ -98,6 +101,8 @@ async function fetchCascadeStepTelemetry(quotaService, conversationId, stepCount
  * @param {boolean} [params.includeAgents=true]
  * @param {string|null} [params.prefsPath=null]
  * @param {string|null} [params.idleWindow=null]
+ * @param {RunTimerTracker} [params.runTimerTracker]
+ * @param {number} [params.nowMs=Date.now()]
  * @returns {Promise<Object>}
  */
 export async function buildTelemetryPayload({
@@ -107,7 +112,9 @@ export async function buildTelemetryPayload({
   forceRefresh = false,
   includeAgents = true,
   prefsPath = null,
-  idleWindow = null
+  idleWindow = null,
+  runTimerTracker = defaultRunTimerTracker,
+  nowMs = Date.now()
 }) {
   const preferences = readDashboardPrefs(prefsPath);
   const requestedIdleWindow =
@@ -215,6 +222,13 @@ export async function buildTelemetryPayload({
             if (stepTelemetry?.activityStats) {
               applyActivityStatsToTreeNode(node, stepTelemetry.activityStats);
             }
+            const nodeCascadeEntry = getCascadeEntry(cascadeStatuses, node.conversationId);
+            node.runningSinceAt = runTimerTracker.resolveRunningSinceAt(node.conversationId, node.runState, {
+              stepRunStartAt: stepTelemetry?.activeRunStartAt || null,
+              fallbackStartAt: node.rootConversationId ? (node.createdAt || node.lastActivityAt || null) : (node.lastActivityAt || null),
+              lastActivityAt: node.lastActivityAt || nodeCascadeEntry?.lastModifiedTime || null,
+              nowMs
+            });
           })
         );
       }
@@ -244,15 +258,26 @@ export async function buildTelemetryPayload({
     resolvedRunState = isError ? "error" : isQuestion ? "question" : isWaiting ? "waiting" : isRunning ? "running" : "idle";
   }
   const lastActivityAt = matchingNode?.lastActivityAt || cascadeEntry?.lastModifiedTime || metrics?.lastModified || null;
+  const runningSinceAt = matchingNode
+    ? (matchingNode.runningSinceAt || null)
+    : runTimerTracker.resolveRunningSinceAt(resolvedConvId, resolvedRunState, {
+      stepRunStartAt: mainStepTelemetry?.activeRunStartAt || null,
+      fallbackStartAt: cascadeEntry?.parentConversationId || cascadeEntry?.rootConversationId
+        ? (cascadeEntry?.createdTime || lastActivityAt || null)
+        : (lastActivityAt || null),
+      lastActivityAt,
+      nowMs
+    });
 
   return {
     ok: Boolean(metrics || quota),
-    timestamp: Date.now(),
+    timestamp: nowMs,
     conversationId: resolvedConvId,
     ...(conversationName ? { conversationName } : {}),
     ...(subagentType ? { subagentType } : {}),
     runState: resolvedRunState,
     ...(lastActivityAt ? { lastActivityAt } : {}),
+    runningSinceAt,
     stepCount: metrics?.stepCount || 0,
     model: metrics?.model || {
       id: "gemini-3.8-flash-high",

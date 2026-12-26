@@ -2,14 +2,9 @@ const DISPLAY_MODE_STORAGE_KEY = "tt-display-mode";
 const IDLE_WINDOW_STORAGE_KEY = "tt-idle-window";
 const VALID_IDLE_WINDOWS = new Set(["2m", "5m", "10m", "20m", "30m", "1h"]);
 const POLL_INTERVAL_MS = 3000;
+const RUN_TIMER_TICK_MS = 1000;
 
-const {
-  clampPercent,
-  formatPercent,
-  formatIdleElapsed,
-  buildMainCard,
-  buildSubagentCard
-} = window.TokenTrackerCards;
+const { clampPercent, formatPercent, formatIdleElapsed, formatRunElapsed, buildMainCard, buildSubagentCard } = window.TokenTrackerCards;
 
 let displayMode = readDisplayMode();
 let prefRevision = 0;
@@ -24,26 +19,17 @@ let latestRequestId = 0;
 let activePollRequestId = 0;
 let isPollInFlight = false;
 let pollTimerId = null;
+let runTimerTickId = null;
 const activeTreePointers = new Set();
 const activeTreeKeys = new Set();
 let pendingAgentTree = null;
 let pendingFlushTimerId = null;
 
 function readStoredPref(key, validator, fallback) {
-  try {
-    const value = window.localStorage.getItem(key);
-    return validator(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
+  try { const value = window.localStorage.getItem(key); return validator(value) ? value : fallback; } catch { return fallback; }
 }
-
 function writeStoredPref(key, value) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch (err) {
-    console.debug(`Storage restricted for ${key}:`, err?.message || String(err));
-  }
+  try { window.localStorage.setItem(key, value); } catch (err) { console.debug(`Storage restricted for ${key}:`, err?.message || String(err)); }
 }
 
 function isValidDisplayMode(value) { return value === "simple" || value === "detailed"; }
@@ -91,9 +77,7 @@ function syncIdleWindowButtons() {
   }
 }
 
-function isTreeInteractionActive() {
-  return activeTreePointers.size > 0 || activeTreeKeys.size > 0 || pendingFlushTimerId !== null;
-}
+function isTreeInteractionActive() { return activeTreePointers.size > 0 || activeTreeKeys.size > 0 || pendingFlushTimerId !== null; }
 
 function schedulePendingTreeFlush() {
   if (activeTreePointers.size > 0 || activeTreeKeys.size > 0 || pendingFlushTimerId !== null || pendingAgentTree === null) return;
@@ -110,22 +94,14 @@ function bindTreeInteractionGuards() {
   const container = document.getElementById("tt-tree-root");
   if (!container) return;
   container.addEventListener("pointerdown", (e) => activeTreePointers.add(e?.pointerId ?? "mouse"));
-  const releasePointer = (e) => {
-    if (activeTreePointers.delete(e?.pointerId ?? "mouse")) schedulePendingTreeFlush();
-  };
+  const releasePointer = (e) => { if (activeTreePointers.delete(e?.pointerId ?? "mouse")) schedulePendingTreeFlush(); };
   window.addEventListener("pointerup", releasePointer);
   window.addEventListener("pointercancel", releasePointer);
-  container.addEventListener("keydown", (e) => {
-    if (e?.key === "Enter" || e?.key === " ") activeTreeKeys.add(e.key);
-  });
-  window.addEventListener("keyup", (e) => {
-    if (activeTreeKeys.delete(e?.key)) schedulePendingTreeFlush();
-  });
+  container.addEventListener("keydown", (e) => { if (e?.key === "Enter" || e?.key === " ") activeTreeKeys.add(e.key); });
+  window.addEventListener("keyup", (e) => { if (activeTreeKeys.delete(e?.key)) schedulePendingTreeFlush(); });
   window.addEventListener("blur", () => {
     if (activeTreePointers.size === 0 && activeTreeKeys.size === 0) return;
-    activeTreePointers.clear();
-    activeTreeKeys.clear();
-    schedulePendingTreeFlush();
+    activeTreePointers.clear(); activeTreeKeys.clear(); schedulePendingTreeFlush();
   });
 }
 
@@ -174,6 +150,35 @@ function reconcileChildOrder(parent, desired) {
   while (parent.children.length > desired.length) parent.lastElementChild?.remove();
 }
 
+function collectRunTimeEls(node, out = []) {
+  if (!node || typeof node !== "object") return out;
+  if (node.classList?.contains?.("status-run-time")) out.push(node);
+  for (const child of node.children || []) collectRunTimeEls(child, out);
+  return out;
+}
+
+function refreshRunTimers() {
+  const container = document.getElementById("tt-tree-root");
+  if (!container || typeof formatRunElapsed !== "function") return 0;
+  const nodes = collectRunTimeEls(container);
+  for (const el of nodes) {
+    const since = el.getAttribute?.("data-running-since");
+    const elapsed = formatRunElapsed(since);
+    if (!elapsed) continue;
+    if (el.textContent !== elapsed) el.textContent = elapsed;
+    const parent = el.parentNode;
+    const baseTitle = parent?.getAttribute?.("data-title-base");
+    if (baseTitle) parent.title = `${baseTitle} (${elapsed})`;
+  }
+  return nodes.length;
+}
+
+function scheduleRunTimerTick() {
+  if (runTimerTickId !== null) { clearTimeout(runTimerTickId); runTimerTickId = null; }
+  if (refreshRunTimers() === 0) return;
+  runTimerTickId = setTimeout(() => { runTimerTickId = null; scheduleRunTimerTick(); }, RUN_TIMER_TICK_MS);
+}
+
 function renderAgentTree(agentTree) {
   syncDisplayModeButton();
   syncIdleWindowButtons();
@@ -197,14 +202,11 @@ function renderAgentTree(agentTree) {
   if (roots.length === 0) {
     const emptyText = idleWindow === "2m" ? "No active agents detected." : `No agents active within the last ${idleWindow}.`;
     const prevEmpty = container.children.length === 1 && container.children[0].classList?.contains("empty-state") ? container.children[0] : null;
-    if (prevEmpty) {
-      if (prevEmpty.textContent !== emptyText) prevEmpty.textContent = emptyText;
-      return;
-    }
+    if (prevEmpty) { if (prevEmpty.textContent !== emptyText) prevEmpty.textContent = emptyText; scheduleRunTimerTick(); return; }
     const empty = document.createElement("div");
-    empty.className = "empty-state";
-    empty.textContent = emptyText;
+    empty.className = "empty-state"; empty.textContent = emptyText;
     container.replaceChildren(empty);
+    scheduleRunTimerTick();
     return;
   }
 
@@ -241,6 +243,7 @@ function renderAgentTree(agentTree) {
     return group;
   });
   reconcileChildOrder(container, desiredGroups);
+  scheduleRunTimerTick();
 }
 
 function renderQuotaCard(prefix, bucket) {
@@ -248,19 +251,11 @@ function renderQuotaCard(prefix, bucket) {
   const resetEl = document.getElementById(`${prefix}-reset`);
   const barEl = document.getElementById(`${prefix}-bar`);
   if (!pctEl || !resetEl || !barEl) return;
-
   const pct = clampPercent(bucket?.remainingPercent ?? 100);
   pctEl.textContent = formatPercent(pct);
   resetEl.textContent = bucket?.countdown || "--";
   barEl.style.width = `${pct}%`;
-
-  if (pct < 20) {
-    barEl.style.background = "var(--tt-danger)";
-  } else if (pct < 50) {
-    barEl.style.background = "var(--tt-warning)";
-  } else {
-    barEl.style.background = "var(--tt-success)";
-  }
+  barEl.style.background = pct < 20 ? "var(--tt-danger)" : pct < 50 ? "var(--tt-warning)" : "var(--tt-success)";
 }
 
 function renderQuotas(quota) {
@@ -293,6 +288,7 @@ function buildFallbackTreeFromTelemetry(data) {
         isActive: runState === "running" || runState === "waiting" || runState === "question",
         runState,
         lastActivityAt: data.lastActivityAt || null,
+        runningSinceAt: data.runningSinceAt || null,
         modelName: data.model?.displayName || "Unknown",
         currentTokensFormatted: data.contextWindow?.currentTokensFormatted || "0",
         maxTokensFormatted: data.contextWindow?.maxTokensFormatted || "1.05M",
@@ -330,9 +326,7 @@ function getPinnedConversationId() {
 
 async function requestApi(url, options = {}) {
   const init = { cache: "no-store", ...options };
-  return window.sidecar?.fetch
-    ? window.sidecar.fetch(url, init)
-    : fetch(url, init);
+  return window.sidecar?.fetch ? window.sidecar.fetch(url, init) : fetch(url, init);
 }
 
 async function persistPreferencePatch(patch, { displayRev = null, idleRev = null } = {}) {
@@ -441,14 +435,8 @@ async function updateDashboard(forceRefresh = false, { bypassInFlight = false } 
 }
 
 function scheduleNextPoll() {
-  if (pollTimerId !== null) {
-    clearTimeout(pollTimerId);
-  }
-  pollTimerId = setTimeout(async () => {
-    pollTimerId = null;
-    await updateDashboard(false);
-    scheduleNextPoll();
-  }, POLL_INTERVAL_MS);
+  if (pollTimerId !== null) clearTimeout(pollTimerId);
+  pollTimerId = setTimeout(async () => { pollTimerId = null; await updateDashboard(false); scheduleNextPoll(); }, POLL_INTERVAL_MS);
 }
 
 document.getElementById("tt-detail-mode-btn")?.addEventListener("click", () => {

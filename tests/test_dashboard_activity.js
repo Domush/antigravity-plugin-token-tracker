@@ -127,7 +127,7 @@ export async function runDashboardActivityTests() {
     };
     for (const bad of [null, undefined, {}, { steps: null }, { steps: [null, 42, "bad"] }, { response: { steps: [] } }]) {
       assert.deepStrictEqual(extractActivityStats(bad), zeroStats);
-      assert.deepStrictEqual(extractCascadeStepTelemetry(bad), { usage: null, activityStats: zeroStats });
+      assert.deepStrictEqual(extractCascadeStepTelemetry(bad), { usage: null, activityStats: zeroStats, activeRunStartAt: null });
     }
   });
 

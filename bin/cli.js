@@ -18,7 +18,8 @@ import {
   removePluginEntry,
   isEntrySameOrEnclosesSource,
   isSourceEnclosingEntry,
-  cleanupLegacyPluginDir
+  cleanupLegacyPluginDir,
+  findMarketplacePluginDirs
 } from "../lib/cli-cleanup.js";
 
 export const PLUGIN_DIR_NAME = "token-tracker";
@@ -230,6 +231,7 @@ Commands:
 Options:
   --global, -g        Target global plugins directory (~/.gemini/config/plugins/token-tracker) [default]
   --workspace, -w     Target current workspace (.gemini/plugins/token-tracker)
+  --force, -f         Install standalone copy even when a Marketplace-prefixed copy exists
   --dry-run           Simulate injector installation/uninstallation without modifying files
   --path <path>       Specify custom Antigravity resources directory for injector
   --help, -h          Show this help message
@@ -247,6 +249,7 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
     workspace: false,
     global: false,
     dryRun: false,
+    force: false,
     help: false,
     version: false,
     path: null,
@@ -262,6 +265,8 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
       flags.global = true;
     } else if (arg === "--dry-run") {
       flags.dryRun = true;
+    } else if (arg === "--force" || arg === "-f") {
+      flags.force = true;
     } else if (arg === "--help" || arg === "-h") {
       flags.help = true;
     } else if (arg === "--version" || arg === "-v") {
@@ -324,6 +329,23 @@ export async function main(argv = process.argv.slice(2), { exitProcess = true } 
     try {
       const targetDir = resolveTargetDir({ workspace: flags.workspace });
       const legacyDir = resolveLegacyTargetDir({ workspace: flags.workspace });
+      const marketplaceDirs = findMarketplacePluginDirs(path.dirname(targetDir), [
+        PLUGIN_DIR_NAME,
+        LEGACY_PLUGIN_DIR_NAME
+      ]);
+      if (marketplaceDirs.length > 0) {
+        console.warn(`\n⚠ Detected existing Marketplace-managed Token Tracker installation(s):`);
+        for (const dir of marketplaceDirs) {
+          console.warn(`  ${dir}`);
+        }
+        if (!flags.force) {
+          console.error(`\n❌ Refusing to create a duplicate standalone copy at ${targetDir}.`);
+          console.log(`Update or manage the existing installation through Antigravity's Plugins Manager,`);
+          console.log(`or re-run with --force to install a standalone copy at ${targetDir}.\n`);
+          return exit(1);
+        }
+        console.warn(`Proceeding with standalone install due to --force; two copies may be active.`);
+      }
       installPlugin({ sourceDir: rootDir, targetDir, legacyDir });
       console.log(`\n✨ Installation complete!`);
       console.log(`📍 Location: ${targetDir}`);
@@ -339,6 +361,10 @@ export async function main(argv = process.argv.slice(2), { exitProcess = true } 
     try {
       const targetDir = resolveTargetDir({ workspace: flags.workspace });
       const legacyDir = resolveLegacyTargetDir({ workspace: flags.workspace });
+      const marketplaceDirs = findMarketplacePluginDirs(path.dirname(targetDir), [
+        PLUGIN_DIR_NAME,
+        LEGACY_PLUGIN_DIR_NAME
+      ]);
       const { removedTarget, removedLegacy } = uninstallPlugin({ targetDir, legacyDir });
       if (removedTarget) {
         console.log(`\n✔ Token Tracker successfully removed from:`);
@@ -348,7 +374,13 @@ export async function main(argv = process.argv.slice(2), { exitProcess = true } 
         console.log(`\n🧹 Removed legacy plugin directory:`);
         console.log(`  ${legacyDir}\n`);
       }
-      if (!removedTarget && !removedLegacy) {
+      if (marketplaceDirs.length > 0) {
+        console.log(`\nℹ Detected Marketplace-managed Token Tracker installation(s) (left untouched):`);
+        for (const dir of marketplaceDirs) {
+          console.log(`  ${dir}`);
+        }
+        console.log(`Uninstall Marketplace-managed copies through Antigravity's Plugins Manager.\n`);
+      } else if (!removedTarget && !removedLegacy) {
         console.log(`\nℹ Plugin not found at:`);
         console.log(`  ${targetDir}\n`);
       }

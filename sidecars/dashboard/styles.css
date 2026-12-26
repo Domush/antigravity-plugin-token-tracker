@@ -145,7 +145,8 @@
 .status-waiting { color: var(--tt-waiting-text); }
 .status-error { color: var(--tt-danger); }
 .status-idle { color: var(--tt-muted); }
-.status-idle-time { font-size: var(--tt-val-size); font-variant-numeric: tabular-nums; line-height: 1; }
+.status-idle-time,
+.status-run-time { font-size: var(--tt-val-size); font-variant-numeric: tabular-nums; line-height: 1; }
 
 .status-spin {
   transform-origin: 50% 50%;

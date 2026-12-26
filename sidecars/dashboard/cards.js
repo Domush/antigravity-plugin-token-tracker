@@ -28,19 +28,19 @@
     return "danger";
   }
 
-  function formatIdleElapsed(timestampValue) {
+  function formatElapsed(timestampValue, showSeconds = false) {
     if (!timestampValue) return "";
     const ms = new Date(timestampValue).getTime();
     if (!Number.isFinite(ms) || ms <= 0) return "";
     const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-    if (diffSec < 60) return "<1m";
+    if (diffSec < 60) return showSeconds ? `${diffSec}s` : "<1m";
     const diffMin = Math.floor(diffSec / 60);
     if (diffMin < 60) return `${diffMin}m`;
     const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) return `${diffHr}h`;
-    const diffDay = Math.floor(diffHr / 24);
-    return `${diffDay}d`;
+    return diffHr < 24 ? `${diffHr}h` : `${Math.floor(diffHr / 24)}d`;
   }
+  const formatIdleElapsed = (ts) => formatElapsed(ts, false);
+  const formatRunElapsed = (ts) => formatElapsed(ts, true);
 
   function createEl(tag, className, text) {
     const el = document.createElement(tag);
@@ -73,13 +73,24 @@
     return wrap;
   }
 
+  function appendRunTime(wrap, baseTitle, runningSinceAt) {
+    const elapsed = formatRunElapsed(runningSinceAt);
+    if (!elapsed) return wrap;
+    wrap.title = `${baseTitle} (${elapsed})`;
+    wrap.setAttribute("data-title-base", baseTitle);
+    const timeEl = createEl("span", "status-run-time", elapsed);
+    timeEl.setAttribute("data-running-since", String(runningSinceAt));
+    wrap.appendChild(timeEl);
+    return wrap;
+  }
+
   function buildStatusIndicator(node) {
     const state = resolveCardState(node);
     if (state === "running") {
-      return makeStatusWrap("status-running", "Processing", true, [
+      return appendRunTime(makeStatusWrap("status-running", "Processing", true, [
         ["circle", { cx: 8, cy: 8, r: 5.5, fill: "none", stroke: "currentColor", "stroke-opacity": "0.24", "stroke-width": 2 }],
         ["path", { d: "M 8 2.5 A 5.5 5.5 0 0 1 13.5 8", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" }]
-      ]);
+      ]), "Processing", node?.runningSinceAt);
     }
     if (state === "question") {
       return makeStatusWrap("status-question", "Waiting for response", false, [
@@ -89,10 +100,10 @@
       ]);
     }
     if (state === "waiting") {
-      return makeStatusWrap("status-waiting", "Waiting on timer or background task", false, [
+      return appendRunTime(makeStatusWrap("status-waiting", "Waiting on timer or background task", false, [
         ["circle", { cx: 8, cy: 8, r: 5.8, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }],
         ["path", { d: "M8 4.8v3.4l2.2 1.3", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round" }]
-      ]);
+      ]), "Waiting on timer or background task", node?.runningSinceAt);
     }
     if (state === "error") {
       return makeStatusWrap("status-error", "Ended with error", false, [
@@ -480,7 +491,7 @@
   }
 
   window.TokenTrackerCards = {
-    clampPercent, formatPercent, formatIdleElapsed, buildStatusIndicator,
+    clampPercent, formatPercent, formatIdleElapsed, formatRunElapsed, buildStatusIndicator,
     onSelectConversation, normalizeActivityStats, computeBadgeAccentColor,
     computeAgentIdleAccentColor, buildMainCard, buildSubagentCard
   };

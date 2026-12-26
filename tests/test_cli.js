@@ -26,6 +26,7 @@ import { computeFileHash } from "../injector/install.js";
 import { buildSyntheticAsar } from "./test_injector_offset.js";
 import { registerCliMigrationTests } from "./test_cli_migration.js";
 import { registerCliSymlinkTests } from "./test_cli_symlinks.js";
+import { findMarketplacePluginDirs } from "../lib/cli-cleanup.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -72,6 +73,7 @@ export async function runCliTests() {
       workspace: false,
       global: false,
       dryRun: false,
+      force: false,
       help: false,
       version: false,
       path: null,
@@ -359,6 +361,74 @@ export async function runCliTests() {
   // 11-15. Legacy Migration, Lock Handling & Symlink/Junction Isolation Sub-Suites
   registerCliMigrationTests(test);
   registerCliSymlinkTests(test);
+
+  // 16-18. Marketplace-Prefixed Plugin Detection & --force Flag
+  test("cli: findMarketplacePluginDirs detects generic publisher--plugin dirs and validates inputs", () => {
+    assert.throws(() => findMarketplacePluginDirs(""), TypeError);
+    assert.throws(() => findMarketplacePluginDirs(os.tmpdir(), []), TypeError);
+
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ag-tt-market-"));
+    try {
+      const mktDir = path.join(tempRoot, "acme--token-tracker");
+      const legacyMktDir = path.join(tempRoot, "other--antigravity-plugin-token-tracker");
+      const unrelatedDir = path.join(tempRoot, "acme--something-else");
+      const strayFile = path.join(tempRoot, "bad--token-tracker");
+      const missingPrefix = path.join(tempRoot, "--token-tracker");
+      fs.mkdirSync(mktDir, { recursive: true });
+      fs.mkdirSync(legacyMktDir, { recursive: true });
+      fs.mkdirSync(unrelatedDir, { recursive: true });
+      fs.mkdirSync(missingPrefix, { recursive: true });
+      fs.writeFileSync(strayFile, "not a dir");
+
+      assert.deepStrictEqual(findMarketplacePluginDirs(tempRoot), [mktDir, legacyMktDir].sort((a, b) => a.localeCompare(b)));
+      assert.deepStrictEqual(findMarketplacePluginDirs(path.join(tempRoot, "missing")), []);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("cli: install blocks duplicate when Marketplace copy exists unless --force is passed", () => {
+    const tempWs = fs.mkdtempSync(path.join(os.tmpdir(), "ag-tt-mkt-cli-"));
+    try {
+      const pluginsDir = path.join(tempWs, ".gemini", "plugins");
+      const mktDir = path.join(pluginsDir, "publisher--token-tracker");
+      fs.mkdirSync(mktDir, { recursive: true });
+      fs.writeFileSync(path.join(mktDir, "marker.txt"), "keep-me");
+
+      const blocked = spawnSync(process.execPath, [path.join(rootDir, "bin", "cli.js"), "install", "--workspace"], {
+        cwd: tempWs,
+        encoding: "utf8"
+      });
+      assert.strictEqual(blocked.status, 1);
+      assert.ok(blocked.stderr.includes("Refusing to create a duplicate") || blocked.stdout.includes("Plugins Manager"));
+      assert.strictEqual(fs.existsSync(path.join(pluginsDir, "token-tracker")), false);
+
+      const forced = spawnSync(process.execPath, [path.join(rootDir, "bin", "cli.js"), "install", "--workspace", "--force"], {
+        cwd: tempWs,
+        encoding: "utf8"
+      });
+      assert.strictEqual(forced.status, 0);
+      assert.strictEqual(fs.existsSync(path.join(pluginsDir, "token-tracker", "plugin.json")), true);
+      assert.strictEqual(fs.existsSync(path.join(mktDir, "marker.txt")), true);
+
+      const uninstalled = spawnSync(process.execPath, [path.join(rootDir, "bin", "cli.js"), "uninstall", "--workspace"], {
+        cwd: tempWs,
+        encoding: "utf8"
+      });
+      assert.strictEqual(uninstalled.status, 0);
+      assert.strictEqual(fs.existsSync(path.join(pluginsDir, "token-tracker")), false);
+      assert.strictEqual(fs.existsSync(path.join(mktDir, "marker.txt")), true);
+      assert.ok(uninstalled.stdout.includes("Marketplace-managed"));
+    } finally {
+      fs.rmSync(tempWs, { recursive: true, force: true });
+    }
+  });
+
+  test("cli: parseCliArgs recognizes --force and -f flags", () => {
+    assert.strictEqual(parseCliArgs(["install", "--force"]).flags.force, true);
+    assert.strictEqual(parseCliArgs(["install", "-f"]).flags.force, true);
+    assert.strictEqual(parseCliArgs(["install"]).flags.force, false);
+  });
 
   for (const runTest of pendingTests) {
     await runTest();

@@ -445,7 +445,7 @@ export async function runDashboardCardsTests() {
     const serverMjs = fs.readFileSync(path.join(DASHBOARD_DIR, "server.mjs"), "utf8");
 
     assert.strictEqual(/--tt-lbl-size:\s*10px;/.test(baseCss) && /--tt-val-size:\s*10.5px;/.test(baseCss), true);
-    assert.strictEqual(/--tt-waiting:\s*#c8945e;/.test(baseCss) && /--tt-waiting-text:/.test(baseCss), true);
+    assert.strictEqual(/--tt-waiting:\s*#6b3a1f;/.test(baseCss) && /--tt-waiting-text:/.test(baseCss), true);
 
     const styleRules = [
       [/\.metric-k,\s*\.metric-lbl\s*\{[^}]*font-size:\s*var\(--tt-lbl-size\);/m, "uniform label size"],

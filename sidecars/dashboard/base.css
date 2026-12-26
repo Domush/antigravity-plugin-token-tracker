@@ -10,12 +10,12 @@
   --tt-primary: var(--primary, #3b82f6);
   --tt-success: #10b981;
   --tt-warning: #f59e0b;
-  --tt-waiting: #c8945e;
+  --tt-waiting: #6b3a1f;
   --tt-danger: var(--error, #ef4444);
   --tt-accent-text: color-mix(in srgb, var(--tt-primary) 38%, var(--tt-fg));
   --tt-success-text: color-mix(in srgb, var(--tt-success) 72%, var(--tt-fg));
   --tt-warning-text: color-mix(in srgb, var(--tt-warning) 78%, var(--tt-fg));
-  --tt-waiting-text: color-mix(in srgb, var(--tt-waiting) 82%, var(--tt-fg));
+  --tt-waiting-text: color-mix(in srgb, #b57952 75%, var(--tt-fg));
   --tt-danger-text: color-mix(in srgb, var(--tt-danger) 78%, var(--tt-fg));
   --tt-badge-bg: color-mix(in srgb, var(--tt-primary) 8%, transparent);
   --tt-badge-fg: var(--tt-accent-text);
